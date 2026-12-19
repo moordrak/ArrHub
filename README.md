@@ -165,6 +165,16 @@ Add a Proxy Host → `http://<lxc-ip>:8686`. If it is reachable outside your LAN
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/arrhub/main/proxmox/arr-stack-lxc.sh)"
 ```
 
+## LXC apps (outside Docker)
+
+**LXC apps** in the side menu (under Docker) lists the apps that are installed directly in an LXC container (or on any machine) instead of Docker – e.g. the ones `proxmox/arr-stack-lxc.sh` installs. ArrHub recognises them by itself from the addresses in Settings: Radarr, Sonarr and Prowlarr say whether they run in Docker, and for the others ArrHub looks for a container of that app behind the address (published port, container name/IP or a Nginx Proxy Manager host). After you save Settings it tells you where a newly added server runs. Apps are grouped by machine, with the installed and the newest version, and a new version can be installed with one click:
+
+- **Radarr, Sonarr, Prowlarr** – their own built-in updater (`ApplicationUpdate`), when the update mechanism is *BuiltIn*.
+- **Bazarr** – its own *Update Bazarr* task. **NZBGet** – its built-in updater (`startupdate`, official installer builds).
+- **qBittorrent, Seerr** – over SSH: generate ArrHub's key on the page, add it to `/root/.ssh/authorized_keys` in the container (the page shows a `pct exec` command for the Proxmox host) and enter `root@address` at that machine. qBittorrent gets the newest static build (or `apt` for the Debian package), Seerr is rebuilt from the newest release (10–20 min, ~4 GB RAM). Installing over SSH needs an ArrHub login (or *Login is handled by my reverse proxy*).
+
+Newest versions come from the apps themselves, otherwise from GitHub (not in offline mode). Apps in Docker are only listed there – they are updated on the Docker page.
+
 ## Docker control
 
 The **Docker** tab shows every container on your Docker host – grouped by compose project – with its state, health, uptime, CPU and RAM, ports and whether a newer image is available. You can start, stop and restart containers, read their logs and **update** them one by one or all at once.

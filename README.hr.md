@@ -165,6 +165,16 @@ Dodaj Proxy Host → `http://<ip-lxc>:8686`. Ako je dostupno izvan LAN-a, obavez
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/arrhub/main/proxmox/arr-stack-lxc.sh)"
 ```
 
+## LXC aplikacije (izvan Dockera)
+
+**LXC aplikacije** u bočnom izborniku (ispod Dockera) prikazuju aplikacije instalirane izravno u LXC kontejner (ili na bilo koje računalo) umjesto u Docker – npr. one koje instalira `proxmox/arr-stack-lxc.sh`. ArrHub ih sam prepoznaje po adresama iz Postavki: Radarr, Sonarr i Prowlarr javljaju rade li u Dockeru, a za ostale ArrHub traži kontejner te aplikacije iza adrese (objavljeni port, ime/IP kontejnera ili proxy host u Nginx Proxy Manageru). Nakon spremanja Postavki javi gdje radi novo dodani server. Aplikacije su grupirane po računalu, s instaliranom i najnovijom verzijom, a nova verzija se instalira jednim klikom:
+
+- **Radarr, Sonarr, Prowlarr** – njihovim ugrađenim ažuriranjem (`ApplicationUpdate`), kad je način ažuriranja *BuiltIn*.
+- **Bazarr** – njegovim zadatkom *Update Bazarr*. **NZBGet** – ugrađenim ažuriranjem (`startupdate`, službeni instalacijski paket).
+- **qBittorrent, Seerr** – preko SSH-a: na stranici napravi ArrHubov ključ, dodaj ga u `/root/.ssh/authorized_keys` u kontejneru (stranica pokazuje `pct exec` naredbu za Proxmox host) i kod tog računala upiši `root@adresa`. qBittorrent dobije najnoviji statički build (ili `apt` za Debian paket), a Seerr se ponovno izgradi iz najnovijeg izdanja (10–20 min, ~4 GB RAM-a). Instalacija preko SSH-a traži prijavu u ArrHub (ili *Prijavu radi moj reverse proxy*).
+
+Najnovije verzije javljaju same aplikacije, inače se čitaju s GitHuba (ne u načinu bez interneta). Aplikacije u Dockeru su ovdje samo navedene – ažuriraju se na stranici Docker.
+
 ## Upravljanje Dockerom
 
 Tab **Docker** prikazuje sve kontejnere na tvom Docker hostu – grupirane po compose projektu – sa stanjem, zdravljem, vremenom rada, procesorom i RAM-om, portovima i oznakom ima li novija verzija image-a. Kontejnere možeš pokretati, zaustavljati i ponovno pokretati, čitati njihove logove te ih **ažurirati** jedan po jedan ili sve odjednom.

@@ -22,6 +22,7 @@ const { stackList, stackRead, stackOp, dockerImages, removeImages } = require('.
 const { npmTest } = require('./lib/docker/web');
 const { wsAccept, dockerTerminal } = require('./lib/docker/terminal');
 const { checkAuth, sameOrigin, jsonBody, dockerLocked } = require('./lib/guard');
+const apps = require('./lib/apps');
 
 function requestLang(r) {
   const h = String(r.headers['x-lang'] || '').toLowerCase();
@@ -78,6 +79,12 @@ const routes = {
   'GET /api/docker/images': () => dockerImages(),
   'POST /api/docker/images/remove': (q, b) => removeImages(b.ids, b.all === true),
   'GET /api/docker/jobs/:id': (q, b, p) => { const j = jobs.get(p.id); if (!j) throw dockerErr(T('notFound'), { status: 404 }); return j; },
+  'GET /api/apps': q => apps.appsList(q.get('refresh') === '1'),
+  'POST /api/apps/install': (q, b) => apps.startInstall(String(b.key || '')),
+  'GET /api/apps/jobs/:id': (q, b, p) => apps.jobGet(p.id),
+  'POST /api/apps/ssh': (q, b) => apps.setSsh(b.host, b.target),
+  'GET /api/apps/sshkey': () => apps.publicKey(),
+  'POST /api/apps/sshkey': () => apps.genKey(),
   'GET /api/radarr': () => arr('radarr').summary(),
   'GET /api/sonarr': () => arr('sonarr').summary(),
   'GET /api/qbittorrent': () => qb.summary(),
@@ -169,7 +176,7 @@ async function handle(r, res) {
     const svc = u.pathname.split('/')[2];
     if (svc === 'docker' && !dockerOn()) return send(res, 400, { error: T('dockerNotConfigured') });
     if (svc === 'docker' && dockerLocked()) return send(res, 403, { error: T('dockerNeedsLogin') });
-    if (!['config', 'settings', 'media', 'cover', 'about', 'icon', 'logs', 'docker', 'tools'].includes(svc) && !enabled(svc)) return send(res, 400, { error: T('notConfigured', { svc }) });
+    if (!['config', 'settings', 'media', 'cover', 'about', 'icon', 'logs', 'docker', 'tools', 'apps'].includes(svc) && !enabled(svc)) return send(res, 400, { error: T('notConfigured', { svc }) });
     try {
       const body = r.method === 'POST' ? await readBody(r) : {};
       const out = await m.fn(u.searchParams, body, m.params);
