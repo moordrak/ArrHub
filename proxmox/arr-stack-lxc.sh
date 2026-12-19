@@ -502,6 +502,8 @@ tag=$(curl -fsSL https://api.github.com/repos/seerr-team/seerr/releases/latest 2
 rm -rf /opt/seerr
 git clone -q --depth 1 ${tag:+--branch "$tag"} https://github.com/seerr-team/seerr.git /opt/seerr
 cd /opt/seerr
+# a source build reports version 0.1.0 – write the release into package.json so Seerr (and ArrHub) show the real version
+if [[ -n $tag ]]; then node -e 'const f="package.json",p=require("./"+f);p.version=process.argv[1];require("fs").writeFileSync(f,JSON.stringify(p,null,2)+"\n")' "${tag#v}"; fi
 export CYPRESS_INSTALL_BINARY=0 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NODE_OPTIONS=--max-old-space-size=3072
 corepack enable
 pnpm install --frozen-lockfile

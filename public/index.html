@@ -396,6 +396,31 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
 .ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .tag.qbsrv{color:var(--qb);border-color:color-mix(in srgb,var(--qb) 45%,transparent)}
 .qbx-h{display:flex;align-items:center;gap:8px}.qbx-h .sp{flex:1}
+.aptop{display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;margin-bottom:12px}
+.aptop h2{margin-bottom:4px}.aptop p{margin:0;font-size:13px;max-width:760px}
+.apbtns{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.apbtns .muted{font-size:12px}
+.apkey{margin-top:14px;border-top:1px solid var(--line);padding-top:12px;font-size:13px}
+.apkey summary{cursor:pointer;font-weight:600}.apkey p{font-size:12.5px;margin:8px 0}.apkey .tlcmd{margin:8px 0}
+.aphost{padding:0;overflow:hidden;margin-bottom:14px}
+.aphost>header{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px;border-bottom:1px solid var(--line)}
+.aphost>header b{font-size:15px}.aphost>header .sp{flex:1}
+.aptag{font:600 11px var(--mono);padding:2px 7px;border-radius:7px;border:1px solid var(--line);color:var(--muted);background:var(--panel2)}
+.aptag.lxc{color:var(--accent-text,var(--accent));border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.apssh{display:flex;gap:6px;align-items:center}.apssh input{background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:7px;padding:5px 8px;font:12px var(--mono);width:190px}
+.apssh .ok{color:var(--ok)}.apssh .bad{color:var(--err)}.apssh span{font-size:12px}
+.aprow{display:grid;grid-template-columns:minmax(150px,1.3fr) minmax(90px,.8fr) minmax(90px,.8fr) minmax(220px,1.4fr);gap:10px 20px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line)}
+.aprow:last-child{border-bottom:0}
+.aprow .nm{display:flex;align-items:center;gap:10px;min-width:0}.aprow .nm b{font-size:14px}
+.apic{width:26px;height:26px;flex:none;background:var(--ic) center/contain no-repeat}
+.aprow .v{font:12.5px var(--mono)}.aprow .v small{display:block;font:11px var(--sans,inherit);color:var(--muted);margin-bottom:2px}
+.aprow .acts{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap;text-align:right}
+.aprow .why{font-size:12px;color:var(--muted);max-width:280px}
+.aprow .err{grid-column:2/-1;color:var(--err);font-size:12.5px}
+.aplog{grid-column:1/-1;margin:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 12px;font:11.5px/1.5 var(--mono);white-space:pre-wrap;max-height:220px;overflow:auto}
+.apok{color:var(--ok)}.apupd{color:var(--warn)}
+.apdock{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.apdk{text-decoration:none;color:inherit;display:inline-flex;align-items:center;gap:6px}
+.nbadge{margin-left:auto;background:var(--warn);color:#111;border-radius:999px;font:700 10.5px var(--mono);padding:1px 6px}
+@media(max-width:760px){.aprow{grid-template-columns:1fr 1fr}.aprow .nm{grid-column:1/-1}.aprow .acts{grid-column:1/-1;justify-content:flex-start;text-align:left}}
 .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media(max-width:900px){.set-grid{grid-template-columns:1fr}}
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
@@ -429,6 +454,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
     <button data-v="requests" data-svc="seerr"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.1 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.5-6.9A2 2 0 0 0 16.7 4H7.3a2 2 0 0 0-1.8 1.1z"/></svg><span data-i18n="nav.requests">Requests</span></button>
     <button data-v="add"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg><span data-i18n="nav.add">Add</span></button>
     <button data-v="docker" data-svc="docker"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span data-i18n="nav.docker">Docker</span></button>
+    <button data-v="apps"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></svg><span data-i18n="nav.apps">LXC apps</span><span class="nbadge hidden" id="apBadge"></span></button>
     <button data-v="logs"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg><span data-i18n="nav.logs">Logs</span></button>
     <button data-v="tools"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.5 2.5-2.5-.7-.7-2.5z"/></svg><span data-i18n="nav.tools">Tools</span></button>
     <button data-v="settings"><svg class="ni" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span data-i18n="nav.settings">Settings</span></button>
@@ -578,6 +604,28 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
       <div class="notice warn hidden" id="dkAuthWarn" data-i18n="dk.authWarn" style="margin-top:12px">ArrHub login is off – anyone on your network can stop or update your containers. Set a username and password in Settings.</div>
     </div>
     <div id="dkList"></div>
+  </section>
+
+  <!-- LXC APPS -->
+  <section id="v-apps" class="hidden">
+    <div class="card wide aphead">
+      <div class="aptop">
+        <div>
+          <h2 data-i18n="ap.title">LXC apps</h2>
+          <p class="muted" data-i18n="ap.intro">Apps installed directly in LXC containers (or other machines) instead of Docker. ArrHub recognises them from the addresses in Settings, checks for newer versions and installs them.</p>
+        </div>
+        <div class="apbtns"><span class="muted" id="apChecked"></span><button class="btn" type="button" id="apCheck" data-i18n="dk.check">Check for updates</button><button class="btn p hidden" type="button" id="apUpdAll"></button></div>
+      </div>
+      <div class="dkchips" id="apChips"></div>
+      <div class="notice warn hidden" id="apLockWarn" data-i18n="ap.lockWarn" style="margin:12px 0 0">Installing over SSH is off while ArrHub has no login. Radarr, Sonarr, Prowlarr, Bazarr and NZBGet still update through their own updater.</div>
+      <details class="apkey" id="apKeyBox">
+        <summary><span data-i18n="ap.sshKey">SSH key for qBittorrent and Seerr</span> <span class="muted" id="apKeyState"></span></summary>
+        <p class="muted" data-i18n-html="ap.keyHint"></p>
+        <div class="tlcmd hidden" id="apKeyRow"><code id="apKeyCmd"></code><button type="button" class="btn" id="apKeyCopy" data-i18n="set.copy">Copy</button></div>
+        <button type="button" class="btn" id="apKeyGen" data-i18n="ap.keyGen">Generate key</button>
+      </details>
+    </div>
+    <div id="apList"><div class="empty" data-i18n="c.loading">Loading…</div></div>
   </section>
 
   <!-- LOGS -->
@@ -958,6 +1006,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
 <script src="i18n.js"></script>
 <script src="appearance.js"></script>
 <script src="tools.js"></script>
+<script src="lxcapps.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

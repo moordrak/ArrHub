@@ -591,6 +591,7 @@ function show(v) {
   if (v === 'history') loadAllHistory();
   if (v === 'docker') { $('#dkList').innerHTML ||= `<div class="empty">${t('c.loading')}</div>`; loadDocker(); }
   if (v === 'tools') Tools.show();
+  if (v === 'apps') LxcApps.show();
   if (v === 'settings') loadSettings();
   else if (state.cfg.ui) applyUi(state.cfg.ui);
   history.replaceState(null, '', '#' + v);
@@ -1278,7 +1279,7 @@ setForm.onsubmit = async e => {
     toast(res.restartRequired ? t('set.savedRestart') : t('set.saved'));
     if (authChanged) { setTimeout(() => location.reload(), 1200); return; }
     state.opts = {}; state.data = {}; state.err = {};
-    await applyConfig(); await loadSettings(); refresh(); loadAbout(true);
+    await applyConfig(); await loadSettings(); refresh(); loadAbout(true); LxcApps.afterSave();
   } catch (err) { toast(t('c.error', { msg: err.message })); }
 };
 
@@ -1376,7 +1377,7 @@ function labelAppearance() {
 
 // Re-render everything that contains translated text
 function relabel() {
-  I18N.apply(); if (state.view === 'tools') Tools.render(); renderLogSources(); renderLogs(); placeTabHead(state.view); labelAppearance(); settingsTexts(); renderAbout(); renderIconStatus(); decorateStaticLinks(); render();
+  I18N.apply(); if (state.view === 'tools') Tools.render(); if (state.view === 'apps') LxcApps.render(); renderLogSources(); renderLogs(); placeTabHead(state.view); labelAppearance(); settingsTexts(); renderAbout(); renderIconStatus(); decorateStaticLinks(); render();
   if (lastResults.length && state.view === 'add') renderResults();
   if (st.open) { stRenderList(); stShowState(); if (st.job && st.job.state !== 'running') $('#stOut').innerHTML = stJobHtml(st.job); }
   if (!$('#imModal').classList.contains('hidden')) imRender();
@@ -1466,5 +1467,6 @@ async function applyConfig() {
   const any = await applyConfig();
   renderAbout(); loadAbout(false);
   show(location.hash.slice(1) || (any ? 'overview' : 'settings'));
+  if (any) LxcApps.start();
   await refresh();
 })();
