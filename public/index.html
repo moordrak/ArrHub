@@ -393,6 +393,9 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
 .tlcmd code{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:11.5px/1.5 var(--mono);word-break:break-all;max-height:140px;overflow:auto}
 .tlwarn{border:1px solid var(--warn,#e0a030);color:var(--warn,#e0a030);border-radius:8px;padding:8px 12px;font-size:12.5px;margin-bottom:10px}
 .btn.ok{border-color:var(--ok,#3fb950)}
+.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tag.qbsrv{color:var(--qb);border-color:color-mix(in srgb,var(--qb) 45%,transparent)}
+.qbx-h{display:flex;align-items:center;gap:8px}.qbx-h .sp{flex:1}
 .set-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
 @media(max-width:900px){.set-grid{grid-template-columns:1fr}}
 .field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
@@ -458,6 +461,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
     <div class="grid g2">
       <div class="card wide" data-svc="qbittorrent" data-icon="qbittorrent" style="--c:var(--qb)">
         <h2><span class="dot" style="background:var(--qb)"></span>qBittorrent<span class="sp"></span>
+          <select id="qbServer" class="hidden" style="padding:4px 8px;font-size:12px;max-width:160px" data-i18n-title="dl.server" title="Server"></select>
           <select id="qbFilter" style="padding:4px 8px;font-size:12px">
             <option value="all" data-i18n="dl.all">All</option><option value="active" data-i18n="dl.active" selected>Active</option><option value="downloading" data-i18n="dl.downloading">Downloading</option><option value="seeding" data-i18n="dl.seeding">Seeding</option><option value="paused" data-i18n="dl.paused">Paused</option><option value="error" data-i18n="dl.errors">Errors</option>
           </select>
@@ -757,8 +761,9 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
           <div class="field"><label data-i18n="set.apiKey">API key</label><input name="sonarr.apiKey" type="password" autocomplete="new-password"><span class="hint">Sonarr → Settings → General → Security</span></div>
           <div class="test"><button type="button" class="btn" data-test="sonarr" data-i18n="set.test">Test connection</button><span class="r"></span></div>
         </div>
-        <div class="card" style="border-top:3px solid var(--qb)">
+        <div class="card" id="qbSetCard" style="border-top:3px solid var(--qb)">
           <h2><span class="dot" style="background:var(--qb)"></span>qBittorrent</h2>
+          <div class="field"><label data-i18n="set.qbName">Name</label><input name="qbittorrent.name" placeholder="qBittorrent" autocomplete="off"><span class="hint" data-i18n="set.qbNameHint">Shown on the cards and next to its torrents.</span></div>
           <div class="field"><label data-i18n="set.webUiUrl">Web UI URL</label><input name="qbittorrent.url" placeholder="http://192.168.1.10:8080" autocomplete="off"></div>
           <div class="field"><label data-i18n="set.link">Link in cards (optional)</label><input name="qbittorrent.link" placeholder="https://qbittorrent.example.com" data-i18n-ph="set.linkPh" autocomplete="off"><span class="hint" data-i18n="set.linkHint">Opened from the cards. Empty = the URL above.</span></div>
           <div class="ctl" style="margin:2px 0 12px"><label><input type="checkbox" name="qbittorrent.insecure"> <span data-i18n="set.insecure">Accept self-signed certificate</span></label><span class="hint" style="font-size:11.5px;color:var(--muted)" data-i18n="set.insecureHint">Only for your own https:// service on the local network.</span></div>
@@ -767,6 +772,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
             <div class="field"><label data-i18n="set.pass">Password</label><input name="qbittorrent.pass" type="password" autocomplete="new-password"></div>
           </div>
           <div class="test"><button type="button" class="btn" data-test="qbittorrent" data-i18n="set.test">Test connection</button><span class="r"></span></div>
+          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"><button type="button" class="btn" id="qbAdd" data-i18n="set.qbAdd">+ Add another qBittorrent server</button></div>
         </div>
         <div class="card" style="border-top:3px solid var(--nzb)">
           <h2><span class="dot" style="background:var(--nzb)"></span>NZBGet</h2>

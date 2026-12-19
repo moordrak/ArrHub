@@ -49,7 +49,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const PUBLIC = path.join(__dirname, 'public');
 
 const routes = {
-  'GET /api/config': async () => ({ ...Object.fromEntries(SERVICES.map(k => [k, enabled(k)])), docker: dockerOn(), dockerLocked: dockerLocked(), refresh: config.cfg.refresh, auth: !!config.cfg.auth.user, ui: config.cfg.ui, version: VERSION, links: serviceLinks() }),
+  'GET /api/config': async () => ({ ...Object.fromEntries(SERVICES.map(k => [k, enabled(k)])), docker: dockerOn(), dockerLocked: dockerLocked(), refresh: config.cfg.refresh, auth: !!config.cfg.auth.user, ui: config.cfg.ui, version: VERSION, links: serviceLinks(), qbServers: qb.servers() }),
   'GET /api/media': q => libraryMedia(q.get('refresh') === '1'),
   'GET /api/about': q => about(q.get('refresh') === '1'),
   'GET /api/icon/:svc': async (q, b, p) => {
@@ -63,7 +63,7 @@ const routes = {
   'GET /api/tools/lxc-script': async () => ({ __raw: fs.readFileSync(path.join(__dirname, 'proxmox', 'arr-stack-lxc.sh')), type: 'text/plain; charset=utf-8', headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' } }),
   'GET /api/logs/:src': (q, b, p) => serviceLogs(p.src),
   'POST /api/settings': (q, b) => saveSettings(b.values),
-  'POST /api/settings/test': (q, b) => b.service === 'docker' ? dockerTest(b.values) : b.service === 'npm' ? npmTest(b.values) : testService(b.service, b.values),
+  'POST /api/settings/test': (q, b) => b.service === 'docker' ? dockerTest(b.values) : b.service === 'npm' ? npmTest(b.values) : testService(b.service, b.values, b.server),
   'GET /api/docker': () => dockerSummary(),
   'POST /api/settings/docker-sshkey': () => sshKeygen(),
   'GET /api/settings/docker-sshpub': () => sshPublic(),
@@ -103,8 +103,8 @@ const routes = {
   'POST /api/:arr/add': (q, b, p) => arr(p.arr).add(b.item, b.qualityProfileId, b.rootFolderPath, b.search),
   'POST /api/:arr/queue/remove': (q, b, p) => arr(p.arr).removeQueue(b.id, b.blocklist),
   'POST /api/:arr/command': (q, b, p) => arr(p.arr).command(b.name),
-  'POST /api/qbittorrent/action': (q, b) => qb.action(b.action, b.hashes || [], b.deleteFiles),
-  'POST /api/qbittorrent/global': (q, b) => qb.globalAction(b.action),
+  'POST /api/qbittorrent/action': (q, b) => qb.action(b.action, b.hashes || [], b.deleteFiles, b.server),
+  'POST /api/qbittorrent/global': (q, b) => qb.globalAction(b.action, b.server),
   'POST /api/nzbget/action': (q, b) => nzb.action(b.action, b.ids || []),
 };
 

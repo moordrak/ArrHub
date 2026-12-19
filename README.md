@@ -27,7 +27,7 @@ and proxies the calls, so the browser never sees secrets and there are no CORS p
 
 ## Features
 - **Overview** – status of every service, versions, speeds, free space, health warnings, active downloads and upcoming releases
-- **Downloads** – qBittorrent (filter, pause/start, delete with or without files, alternative speed limits),
+- **Downloads** – qBittorrent, one or more servers (filter by server and state, pause/start, delete with or without files, alternative speed limits),
   NZBGet (pause/resume per item and globally, delete), Radarr/Sonarr queues (remove + blocklist)
 - **Requests (Seerr)** – user requests with poster, seasons and status, filters (pending, all, processing, available, declined),
   approve, decline and delete. The pending count is also shown on the Overview. Works with Overseerr and Jellyseerr too.
@@ -71,6 +71,7 @@ never shown in the UI: a field showing `********` means the existing value is ke
 Instead of the UI you can also edit `config.json` by hand (template: `config.example.json`) and restart the service.
 Everything can also be set with environment variables: `PORT, ARRHUB_REFRESH, ARRHUB_USER, ARRHUB_PASS, RADARR_URL, RADARR_KEY,
 SONARR_URL, SONARR_KEY, NZBGET_URL, NZBGET_USER, NZBGET_PASS, QBIT_URL, QBIT_USER, QBIT_PASS, SEERR_URL, SEERR_KEY, PROWLARR_URL, PROWLARR_KEY, BAZARR_URL, BAZARR_KEY`,
+the name of the first qBittorrent server `QBIT_NAME`,
 the card links `RADARR_LINK, SONARR_LINK, NZBGET_LINK, QBIT_LINK, SEERR_LINK, PROWLARR_LINK, BAZARR_LINK`,
 self-signed certificates `RADARR_INSECURE, SONARR_INSECURE, NZBGET_INSECURE, QBIT_INSECURE, SEERR_INSECURE, PROWLARR_INSECURE, BAZARR_INSECURE` (`true`/`false`),
 own CA `ARRHUB_CA` (PEM) or `ARRHUB_CA_FILE` (path),
@@ -248,6 +249,8 @@ The **Terminal** button opens a shell **inside** the container (`docker exec`, b
 > **Security:** control over Docker means control over the Docker host. Turn on the ArrHub login (Settings → *Login*), and make port 2375 reachable only from ArrHub (e.g. a firewall rule on the Docker VM), never from the internet.
 
 ## qBittorrent note
+**More servers:** Settings → qBittorrent → *+ Add another qBittorrent server*. Every server has its own name (the first one too – rename it there or with `QBIT_NAME`), address, login and test button, gets its own card on the Overview and a name tag next to its torrents. Extra servers are kept in `config.json` under `qbExtra` (not in environment variables).
+
 If *Bypass authentication for clients on localhost / whitelisted subnets* is enabled in qBittorrent,
 username/password can stay empty. If login fails with `Fails.`, check that ArrHub's IP has not been
 banned after too many failed attempts (Options → Web UI → ban).
