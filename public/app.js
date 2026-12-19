@@ -85,8 +85,7 @@ function renderTabHead(dl, ul, haveSpeed) {
   spark($('#thDn .spark'), speedHist.dl, 'var(--ok)'); spark($('#thUp .spark'), speedHist.ul, 'var(--sonarr)');
   // free space where the download clients write; the smaller one runs out first
   const src = [];
-  const qf = state.data.qbittorrent?.freeSpace;
-  if (state.cfg.qbittorrent && qf != null) src.push({ name: 'qBittorrent', free: qf });
+  if (state.cfg.qbittorrent) (state.data.qbittorrent?.servers || []).forEach(s => { if (s.freeSpace != null) src.push({ name: s.name, free: s.freeSpace }); });
   const ns = state.data.nzbget?.status;
   if (state.cfg.nzbget && ns && ns.FreeDiskSpaceMB != null) src.push({ name: 'NZBGet', free: ns.FreeDiskSpaceMB * 1048576, total: ns.TotalDiskSpaceMB ? ns.TotalDiskSpaceMB * 1048576 : null });
   const box = $('#thFree');
@@ -141,6 +140,35 @@ function svcCard(k, body) {
     ${err ? `<div class="error">${esc(err)}</div>` : state.data[k] ? body(state.data[k]) : `<div class="empty">${t('c.loading')}</div>`}
   </div>`;
 }
+// qBittorrent: one card per server, titled with the server's own name
+function qbList() {
+  const d = state.data.qbittorrent;
+  if (d?.servers && !state.err.qbittorrent) return d.servers;
+  return (state.cfg.qbServers || []).map(s => ({ ...s, error: state.err.qbittorrent, pending: !state.err.qbittorrent }));
+}
+function qbLink(s) {
+  if (!s.link) return '';
+  const label = esc(t('c.openService', { svc: s.name }));
+  return `<a class="svc-link" href="${esc(s.link)}" target="_blank" rel="noopener noreferrer" title="${label}" aria-label="${label}">${LINK_ICON}</a>`;
+}
+function qbCard(s) {
+  let body;
+  if (s.error) body = `<div class="error">${esc(s.error)}</div>`;
+  else if (s.pending) body = `<div class="empty">${t('c.loading')}</div>`;
+  else {
+    const act = s.torrents.filter(x => /downloading|forcedDL|metaDL|stalledDL/.test(x.state)).length;
+    const seed = s.torrents.filter(x => /uploading|stalledUP|forcedUP/.test(x.state)).length;
+    body = `<div class="big">${speed(s.transfer.dl_info_speed)}</div><div class="sub">↑ ${speed(s.transfer.up_info_speed)} · ${esc(s.transfer.connection_status)}</div>
+    ${row(t('card.downloading'), act)}${row(t('card.seeding'), seed)}${row(t('card.total'), s.torrents.length)}`;
+  }
+  return `<div class="card svc" data-icon="qbittorrent" style="--c:${COLORS.qbittorrent}">
+    <h2><span class="dot" style="background:${s.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(s.name)}">${esc(s.name)}</span><span class="sp"></span><span class="muted mono" style="text-transform:none;letter-spacing:0">${esc(s.version || '')}</span>${qbLink(s)}</h2>
+    ${body}
+  </div>`;
+}
+const qbMulti = () => (state.cfg.qbServers || []).length > 1;
+const qbName = id => (state.cfg.qbServers || []).find(s => s.id === id)?.name || '';
+const qbTag = id => qbMulti() && id ? `<span class="tag qbsrv">${esc(qbName(id))}</span>` : '';
 function disks(d) {
   const seen = new Set();
   return (d || []).filter(x => x.totalSpace > 0 && !seen.has(x.totalSpace + '' + x.freeSpace) && seen.add(x.totalSpace + '' + x.freeSpace)).slice(0, 2).map(x => {
@@ -157,12 +185,7 @@ function renderCards() {
     ${row(t('card.comingSoon'), d.calendar.filter(m => !m.hasFile).length)}${disks(d.disk)}${health(d.health)}`));
   if (state.cfg.sonarr) out.push(svcCard('sonarr', d => `<div class="big">${d.queue.length}</div><div class="sub">${t('card.inQueue')}</div>
     ${row(t('card.episodes14'), d.calendar.length)}${disks(d.disk)}${health(d.health)}`));
-  if (state.cfg.qbittorrent) out.push(svcCard('qbittorrent', d => {
-    const act = d.torrents.filter(x => /downloading|forcedDL|metaDL|stalledDL/.test(x.state)).length;
-    const seed = d.torrents.filter(x => /uploading|stalledUP|forcedUP/.test(x.state)).length;
-    return `<div class="big">${speed(d.transfer.dl_info_speed)}</div><div class="sub">↑ ${speed(d.transfer.up_info_speed)} · ${esc(d.transfer.connection_status)}</div>
-    ${row(t('card.downloading'), act)}${row(t('card.seeding'), seed)}${row(t('card.total'), d.torrents.length)}`;
-  }));
+  if (state.cfg.qbittorrent) qbList().forEach(s => out.push(qbCard(s)));
   if (state.cfg.nzbget) out.push(svcCard('nzbget', d => `<div class="big">${speed(d.status.DownloadRate)}</div><div class="sub">${d.status.DownloadPaused ? `<span class="tag warn">${t('card.paused')}</span>` : t('card.active')}</div>
     ${row(t('card.queued'), d.groups.length)}${row(t('card.remaining'), size(d.status.RemainingSizeMB * 1048576))}${row(t('card.diskFree'), size(d.status.FreeDiskSpaceMB * 1048576))}`));
   if (state.cfg.seerr) out.push(svcCard('seerr', d => {
@@ -230,17 +253,33 @@ function qbState(s) {
 function renderQb() {
   const el = $('#qbList'); if (!state.cfg.qbittorrent) return;
   if (state.err.qbittorrent) { el.innerHTML = `<div class="error">${esc(state.err.qbittorrent)}</div>`; return; }
-  const ts = (state.data.qbittorrent?.torrents || []).filter(qbMatch[qbFilter]);
+  const sel = qbServerSel();
+  const down = (state.data.qbittorrent?.servers || []).filter(s => s.error && (!sel || s.id === sel));
+  const ts = (state.data.qbittorrent?.torrents || []).filter(x => !sel || x.server === sel).filter(qbMatch[qbFilter]);
+  const errs = down.map(s => `<div class="error">${esc(s.name)}: ${esc(s.error)}</div>`).join('');
   el.innerHTML = ts.length ? ts.slice(0, 60).map(x => {
     const [st, cl] = qbState(x.state); const paused = /paused|stopped/i.test(x.state);
     return `<div class="item">
     <div class="t" title="${esc(x.name)}">${esc(x.name)}</div>
-    <div class="a"><button class="btn i" title="${paused ? t('c.start') : t('c.stop')}" onclick="qbAct('${paused ? 'resume' : 'pause'}','${x.hash}')">${paused ? '▶' : '⏸'}</button>
-    <button class="btn i d" title="${t('c.delete')}" onclick="qbDel('${x.hash}')">✕</button></div>
+    <div class="a"><button class="btn i" title="${paused ? t('c.start') : t('c.stop')}" onclick="qbAct('${paused ? 'resume' : 'pause'}','${esc(x.hash)}','${esc(x.server || '')}')">${paused ? '▶' : '⏸'}</button>
+    <button class="btn i d" title="${t('c.delete')}" onclick="qbDel('${esc(x.hash)}','${esc(x.server || '')}')">✕</button></div>
     <div class="bar"><i style="width:${x.progress * 100}%"></i></div>
-    <div class="m"><span class="tag ${cl}">${st}</span><span class="mono">${(x.progress * 100).toFixed(1)}%</span><span>${size(x.size)}</span>
+    <div class="m">${qbTag(x.server)}<span class="tag ${cl}">${st}</span><span class="mono">${(x.progress * 100).toFixed(1)}%</span><span>${size(x.size)}</span>
     ${x.progress < 1 ? `<span>↓ ${speed(x.dlspeed)}</span><span>ETA ${eta(x.eta)}</span>` : ''}<span>↑ ${speed(x.upspeed)}</span><span>${t('c.ratio', { r: x.ratio.toFixed(2) })}</span>${x.category ? `<span class="tag">${esc(x.category)}</span>` : ''}</div></div>`;
-  }).join('') : `<div class="empty">${t('dl.noTorrents')}</div>`;
+  }).join('') : errs ? '' : `<div class="empty">${t('dl.noTorrents')}</div>`;
+  if (errs) el.insertAdjacentHTML('afterbegin', errs);
+}
+// Downloads: which qBittorrent server the list and the "all" buttons are for ('' = every server)
+function qbServerSel() {
+  const box = $('#qbServer'), list = state.cfg.qbServers || [];
+  box.classList.toggle('hidden', list.length < 2);
+  const want = list.some(s => s.id === box.value) ? box.value : '';
+  const key = list.map(s => s.id + ':' + s.name).join('|') + I18N.lang;
+  if (box.dataset.key !== key) {
+    box.innerHTML = `<option value="">${esc(t('dl.allServers'))}</option>` + list.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+    box.dataset.key = key; box.value = want;
+  }
+  return list.length < 2 ? '' : want;
 }
 function renderNzb() {
   const el = $('#nzbList'); if (!state.cfg.nzbget) return;
@@ -351,7 +390,7 @@ function histRow(k, r) {
   if (k === 'qbittorrent') {
     const [st, c] = qbState(r.state);
     return `<div class="item"><div class="t" title="${esc(r.name)}">${esc(r.name)}</div><div class="muted">${ago(r.completion_on * 1000)}</div>
-      <div class="m"><span class="tag ${c}">${esc(st)}</span><span>${size(r.size)}</span><span>${t('c.ratio', { r: Number(r.ratio || 0).toFixed(2) })}</span>${r.category ? `<span class="tag">${esc(r.category)}</span>` : ''}</div></div>`;
+      <div class="m">${qbTag(r.server)}<span class="tag ${c}">${esc(st)}</span><span>${size(r.size)}</span><span>${t('c.ratio', { r: Number(r.ratio || 0).toFixed(2) })}</span>${r.category ? `<span class="tag">${esc(r.category)}</span>` : ''}</div></div>`;
   }
   if (k === 'nzbget') {
     const ok = /^SUCCESS/.test(r.Status);
@@ -371,6 +410,7 @@ function renderHistory() {
     el.innerHTML = h.err ? `<div class="error">${esc(h.err)}</div>`
       : !h.data ? `<div class="empty">${t('c.loading')}</div>`
       : recs.length ? recs.map(r => histRow(k, r)).join('') : `<div class="empty">${t('c.noRecords')}</div>`;
+    if (k === 'qbittorrent' && h.data?.errors?.length) el.insertAdjacentHTML('afterbegin', h.data.errors.map(m => `<div class="error">${esc(m)}</div>`).join(''));
     if (k === 'qbittorrent' && h.data && !h.err) el.insertAdjacentHTML('beforeend', `<div class="muted" style="font-size:11.5px;padding-top:8px">${esc(t('hist.qbNote'))}</div>`);
     const show = !!(h.data && h.data.total);
     pg.classList.toggle('hidden', !show);
@@ -480,9 +520,9 @@ $('#reqSize').onchange = e => {
 
 // ---- actions ----
 async function run(p, body, msg) { try { await api(p, body); toast(msg); setTimeout(refresh, 600); } catch (e) { toast(t('c.error', { msg: e.message })); } }
-const qbAct = (a, h) => run('qbittorrent/action', { action: a, hashes: [h] }, a === 'pause' ? t('act.stopped') : t('act.started'));
-const qbGlobal = a => run('qbittorrent/global', { action: a }, a === 'altspeed' ? t('act.altSpeed') : t('c.done'));
-function qbDel(h) { if (!confirm(t('confirm.delTorrent'))) return; const files = confirm(t('confirm.delFiles')); run('qbittorrent/action', { action: 'delete', hashes: [h], deleteFiles: files }, t('c.deleted')); }
+const qbAct = (a, h, server) => run('qbittorrent/action', { action: a, hashes: [h], server: server || undefined }, a === 'pause' ? t('act.stopped') : t('act.started'));
+const qbGlobal = a => run('qbittorrent/global', { action: a, server: qbServerSel() || undefined }, a === 'altspeed' ? t('act.altSpeed') : t('c.done'));
+function qbDel(h, server) { if (!confirm(t('confirm.delTorrent'))) return; const files = confirm(t('confirm.delFiles')); run('qbittorrent/action', { action: 'delete', hashes: [h], deleteFiles: files, server: server || undefined }, t('c.deleted')); }
 const nzbAct = (a, id) => run('nzbget/action', { action: a, ids: id ? [id] : [] }, t('c.done'));
 function nzbDel(id) { if (confirm(t('confirm.delNzb'))) run('nzbget/action', { action: 'delete', ids: [id] }, t('c.deleted')); }
 function arrRemove(k, id) { if (!confirm(t('confirm.arrRemove'))) return; const bl = confirm(t('confirm.blocklist')); run(k + '/queue/remove', { id, blocklist: bl }, t('c.removed')); }
@@ -561,6 +601,7 @@ $('#menuBtn').onclick = () => document.body.classList.toggle('menu-open');
 $('#scrim').onclick = () => document.body.classList.remove('menu-open');
 document.addEventListener('keydown', e => { if (e.key === 'Escape') document.body.classList.remove('menu-open'); });
 $('#qbFilter').onchange = e => { qbFilter = e.target.value; renderQb(); };
+$('#qbServer').onchange = () => renderQb();
 
 // ---- logs ----
 const LOG_RANK = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -1137,6 +1178,7 @@ async function loadSettings() {
       el.disabled = locked; el.dataset.locked = locked ? '1' : ''; el.title = '';
     }
     setForm.querySelectorAll('.test .r').forEach(r => { r.textContent = ''; r.className = 'r'; });
+    qbExtraRender(s.values.qbExtra || []);
     showAuthLine(''); loadSshPub();
     if (setForm.querySelector('[name="npm.url"]')?.value) $('#dkNpm').open = true;
     settingsTexts();
@@ -1151,12 +1193,58 @@ function formValues() {
     else if (el.type === 'checkbox') v[el.name] = el.checked;
     else v[el.name] = el.value;
   }
+  v.qbExtra = $$('.qbx').map(card => {
+    const o = { id: card.dataset.id };
+    card.querySelectorAll('[data-qx]').forEach(el => { o[el.dataset.qx] = el.type === 'checkbox' ? el.checked : el.value; });
+    return o;
+  });
   return v;
 }
+// Settings: more qBittorrent servers, each in its own card after the first one (only saved in the config file)
+function qbExtraCard(x) {
+  const card = document.createElement('div');
+  card.className = 'card qbx'; card.dataset.id = x.id; card.style.borderTop = '3px solid var(--qb)';
+  const id = esc(x.id);
+  card.innerHTML = `<h2 class="qbx-h"><span class="dot" style="background:var(--qb)"></span><span class="ell" data-qxt></span><span class="sp"></span>
+      <button type="button" class="btn d" style="padding:3px 10px;font-size:12px" data-qbdel data-i18n="set.qbRemove">Remove</button></h2>
+    <div class="field"><label data-i18n="set.qbName">Name</label><input data-qx="name" autocomplete="off"><span class="hint" data-i18n="set.qbNameHint">Shown on the cards and next to its torrents.</span></div>
+    <div class="field"><label data-i18n="set.webUiUrl">Web UI URL</label><input data-qx="url" placeholder="http://192.168.1.11:8080" autocomplete="off"></div>
+    <div class="field"><label data-i18n="set.link">Link in cards (optional)</label><input data-qx="link" placeholder="https://qbittorrent2.example.com" autocomplete="off"><span class="hint" data-i18n="set.linkHint">Opened from the cards. Empty = the URL above.</span></div>
+    <div class="ctl" style="margin:2px 0 12px"><label><input type="checkbox" data-qx="insecure"> <span data-i18n="set.insecure">Accept self-signed certificate</span></label><span class="hint" style="font-size:11.5px;color:var(--muted)" data-i18n="set.insecureHint">Only for your own https:// service on the local network.</span></div>
+    <div class="row2">
+      <div class="field"><label data-i18n="set.user">Username</label><input data-qx="user" placeholder="admin" autocomplete="section-qb${id} username"></div>
+      <div class="field"><label data-i18n="set.pass">Password</label><input data-qx="pass" type="password" autocomplete="new-password"></div>
+    </div>
+    <div class="test"><button type="button" class="btn" data-test="qbittorrent" data-qb="${id}" data-i18n="set.test">Test connection</button><span class="r"></span></div>`;
+  card.querySelectorAll('[data-qx]').forEach(el => { const v = x[el.dataset.qx]; if (el.type === 'checkbox') el.checked = v === true || v === 'true'; else el.value = v ?? ''; });
+  I18N.apply(card);
+  return card;
+}
+function qbExtraTitles() {
+  $$('.qbx').forEach((card, i) => {
+    const ph = `qBittorrent ${i + 2}`, name = card.querySelector('[data-qx="name"]');
+    name.placeholder = ph; card.querySelector('[data-qxt]').textContent = name.value.trim() || ph;
+  });
+}
+function qbExtraRender(list) {
+  $$('.qbx').forEach(c => c.remove());
+  let after = $('#qbSetCard');
+  for (const x of list) { const c = qbExtraCard(x); after.after(c); after = c; }
+  qbExtraTitles();
+}
+$('#qbAdd').onclick = () => {
+  const id = [...crypto.getRandomValues(new Uint8Array(4))].map(b => b.toString(16).padStart(2, '0')).join('');
+  const c = qbExtraCard({ id });
+  ($$('.qbx').pop() || $('#qbSetCard')).after(c);
+  qbExtraTitles();
+  c.querySelector('[data-qx="name"]').focus();
+};
+setForm.addEventListener('click', e => { const b = e.target.closest('[data-qbdel]'); if (b) { b.closest('.qbx').remove(); qbExtraTitles(); } });
+setForm.addEventListener('input', e => { if (e.target.dataset?.qx === 'name') qbExtraTitles(); });
 setForm.addEventListener('click', async e => {
   const b = e.target.closest('[data-test]'); if (!b) return;
   const r = b.nextElementSibling; r.className = 'r'; r.textContent = t('set.checking'); b.disabled = true;
-  try { const res = await api('settings/test', { service: b.dataset.test, values: formValues() }); r.className = 'r ok'; r.textContent = '✓ ' + res.message; }
+  try { const res = await api('settings/test', { service: b.dataset.test, server: b.dataset.qb, values: formValues() }); r.className = 'r ok'; r.textContent = '✓ ' + res.message; }
   catch (err) { r.className = 'r err'; r.textContent = '✕ ' + err.message; }
   finally { b.disabled = false; }
 });

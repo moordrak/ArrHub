@@ -27,7 +27,7 @@ i prosljeđuje pozive, pa preglednik nikad ne vidi tajne i nema CORS problema.
 
 ## Mogućnosti
 - **Pregled** – stanje svih usluga, verzije, brzine, slobodan prostor, health upozorenja, aktivna preuzimanja i nadolazeća izdanja
-- **Preuzimanja** – qBittorrent (filter, pauza/pokretanje, brisanje s/bez datoteka, alt. ograničenje brzine),
+- **Preuzimanja** – qBittorrent, jedan ili više servera (filter po serveru i stanju, pauza/pokretanje, brisanje s/bez datoteka, alt. ograničenje brzine),
   NZBGet (pauza/nastavak po stavci i globalno, brisanje), Radarr/Sonarr red čekanja (uklanjanje + blocklist)
 - **Zahtjevi (Seerr)** – zahtjevi korisnika s posterom, sezonama i stanjem, filtri (na čekanju, svi, u obradi, dostupni, odbijeni),
   odobravanje, odbijanje i brisanje. Broj zahtjeva na čekanju vidi se i u Pregledu. Radi i s Overseerrom i Jellyseerrom.
@@ -71,6 +71,7 @@ sučelju nikad ne prikazuju: polje s `********` znači da se postojeća vrijedno
 Umjesto sučelja možeš i ručno urediti `config.json` (predložak je `config.example.json`) i ponovno pokrenuti servis.
 Sve se može zadati i varijablama okruženja: `PORT, ARRHUB_REFRESH, ARRHUB_USER, ARRHUB_PASS, RADARR_URL, RADARR_KEY,
 SONARR_URL, SONARR_KEY, NZBGET_URL, NZBGET_USER, NZBGET_PASS, QBIT_URL, QBIT_USER, QBIT_PASS, SEERR_URL, SEERR_KEY, PROWLARR_URL, PROWLARR_KEY, BAZARR_URL, BAZARR_KEY`,
+naziv prvog qBittorrent servera `QBIT_NAME`,
 za poveznice u karticama `RADARR_LINK, SONARR_LINK, NZBGET_LINK, QBIT_LINK, SEERR_LINK, PROWLARR_LINK, BAZARR_LINK`,
 za samopotpisane certifikate `RADARR_INSECURE, SONARR_INSECURE, NZBGET_INSECURE, QBIT_INSECURE, SEERR_INSECURE, PROWLARR_INSECURE, BAZARR_INSECURE` (`true`/`false`),
 vlastiti CA `ARRHUB_CA` (PEM) ili `ARRHUB_CA_FILE` (putanja),
@@ -248,6 +249,8 @@ Gumb **Terminal** otvara ljusku **unutar** kontejnera (`docker exec`, bash ili s
 > **Sigurnost:** upravljanje Dockerom znači upravljanje Docker hostom. Uključi prijavu u ArrHub (Postavke → *Prijava*) i učini port 2375 dostupnim samo ArrHubu (npr. pravilom vatrozida na Docker VM-u), nikad s interneta.
 
 ## qBittorrent napomena
+**Više servera:** Postavke → qBittorrent → *+ Dodaj još jedan qBittorrent server*. Svaki server ima svoj naziv (i prvi – preimenuj ga ondje ili s `QBIT_NAME`), adresu, prijavu i gumb za test, dobiva svoju karticu u Pregledu i oznaku s nazivom uz svoje torrente. Dodatni serveri spremaju se u `config.json` pod `qbExtra` (ne u varijable okoline).
+
 Ako je u qBittorrentu uključeno *Bypass authentication for clients on localhost / whitelisted subnets*,
 korisnik/lozinka mogu ostati prazni. Ako prijava pada s `Fails.`, provjeri da IP ArrHuba nije
 zabranjen zbog previše neuspjelih pokušaja (Options → Web UI → ban).
