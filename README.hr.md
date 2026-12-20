@@ -171,7 +171,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/arrhub/main/pro
 
 - **Radarr, Sonarr, Prowlarr** – njihovim ugrađenim ažuriranjem (`ApplicationUpdate`), kad je način ažuriranja *BuiltIn*.
 - **Bazarr** – njegovim zadatkom *Update Bazarr*. **NZBGet** – ugrađenim ažuriranjem (`startupdate`, službeni instalacijski paket).
-- **qBittorrent, Seerr** – preko SSH-a: na stranici napravi ArrHubov ključ, dodaj ga u `/root/.ssh/authorized_keys` u kontejneru (stranica pokazuje `pct exec` naredbu za Proxmox host) i kod tog računala upiši `root@adresa`. qBittorrent dobije najnoviji statički build (ili `apt` za Debian paket), a Seerr se ponovno izgradi iz najnovijeg izdanja (10–20 min, ~4 GB RAM-a). Instalacija preko SSH-a traži prijavu u ArrHub (ili *Prijavu radi moj reverse proxy*).
+- **qBittorrent, Seerr** – preko SSH-a: na stranici napravi ArrHubov ključ, dodaj ga u `/root/.ssh/authorized_keys` u kontejneru (stranica pokazuje `pct exec` naredbu za Proxmox host) i kod tog računala upiši `root@adresa`. qBittorrent dobije najnoviji statički build (binarku Debian paketa zamijeni preko `dpkg-divert`, njegov servis i dalje radi), a Seerr se ponovno izgradi iz najnovijeg izdanja (10–20 min, ~4 GB RAM-a). Instalacija preko SSH-a traži prijavu u ArrHub (ili *Prijavu radi moj reverse proxy*).
 
 Najnovije verzije javljaju same aplikacije, inače se čitaju s GitHuba (ne u načinu bez interneta). Aplikacije u Dockeru su ovdje samo navedene – ažuriraju se na stranici Docker.
 

@@ -171,7 +171,7 @@ bash -c "$(curl -fsSL https://raw.githubusercontent.com/moordrak/arrhub/main/pro
 
 - **Radarr, Sonarr, Prowlarr** – their own built-in updater (`ApplicationUpdate`), when the update mechanism is *BuiltIn*.
 - **Bazarr** – its own *Update Bazarr* task. **NZBGet** – its built-in updater (`startupdate`, official installer builds).
-- **qBittorrent, Seerr** – over SSH: generate ArrHub's key on the page, add it to `/root/.ssh/authorized_keys` in the container (the page shows a `pct exec` command for the Proxmox host) and enter `root@address` at that machine. qBittorrent gets the newest static build (or `apt` for the Debian package), Seerr is rebuilt from the newest release (10–20 min, ~4 GB RAM). Installing over SSH needs an ArrHub login (or *Login is handled by my reverse proxy*).
+- **qBittorrent, Seerr** – over SSH: generate ArrHub's key on the page, add it to `/root/.ssh/authorized_keys` in the container (the page shows a `pct exec` command for the Proxmox host) and enter `root@address` at that machine. qBittorrent gets the newest static build (a Debian package's binary is replaced with it through `dpkg-divert`, its service keeps working), Seerr is rebuilt from the newest release (10–20 min, ~4 GB RAM). Installing over SSH needs an ArrHub login (or *Login is handled by my reverse proxy*).
 
 Newest versions come from the apps themselves, otherwise from GitHub (not in offline mode). Apps in Docker are only listed there – they are updated on the Docker page.
 
