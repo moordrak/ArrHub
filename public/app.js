@@ -707,7 +707,7 @@ function dkHostBar() {
   const bar = $('#dkHosts'), list = dkHosts();
   const dot = id => { const s = state.data.docker?.hosts?.find(x => x.id === id); return !s ? 'var(--muted)' : s.error ? 'var(--err)' : 'var(--ok)'; };
   $('#dkDrop').classList.toggle('hidden', !dk.host);
-  bar.classList.toggle('hidden', list.length < 2);
+  bar.classList.toggle('hidden', !list.length);
   bar.innerHTML = list.map(h => `<button type="button" data-h="${esc(h.id)}" class="${h.id === dk.host ? 'on' : ''}"><span class="dot" style="background:${dot(h.id)}"></span>${esc(h.name)}</button>`).join('');
 }
 $('#dkHosts').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { dkSelect(b.dataset.h); loadDocker(); } };
