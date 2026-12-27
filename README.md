@@ -139,6 +139,7 @@ Tags: `latest` (latest release), `1.0.0` / `1.0` / `1` (versions), `edge` (lates
 
 Releases are automatic: bump `version` in `package.json` (optionally add `.github/releases/vX.Y.Z.md` with release notes) and push to `main` –
 the workflow builds the images, creates the `vX.Y.Z` tag and publishes the GitHub release.
+Only the newest 5 versions stay on GitHub: after each release, older releases and their images are deleted. Git tags and the code history stay.
 To build it yourself: `docker build -t arrhub .`
 
 ### Nginx Proxy Manager
