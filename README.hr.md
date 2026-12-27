@@ -220,7 +220,7 @@ services:
       - /app/data
 ```
 
-- **Više servera:** stranica Docker dobiva izbornik servera, a Pregled po jednu karticu za svaki. Kontejneri, stackovi, image-i i backupi odvojeni su po serveru, a svi se backupi spremaju kod ArrHuba. Server koji ne radi ne skriva ostale.
+- **Više servera:** stranica Docker prikazuje nazive spojenih servera i ondje biraš server, a Pregled ima po jednu karticu za svaki. Kontejneri, stackovi, image-i i backupi odvojeni su po serveru, a svi se backupi spremaju kod ArrHuba. Server koji ne radi ne skriva ostale.
 - **Uklanjanje servera:** *Ukloni server* na stranici Docker. Samo ga ArrHub zaboravlja: njegovi kontejneri i agent i dalje rade, a backupi ostaju. Kad ponovno dodaš istu adresu, vraćaju se i spremljeni stackovi. Ako želiš ukloniti i agenta, na serveru pokreni `docker rm -f arrhub-agent`.
 - **Šifrirano.** ArrHub i agent razgovaraju preko TLS-a s ključem koji nastaje iz tokena. Oboje moraju znati token, a on nikad ne putuje mrežom. Certifikati nisu potrebni. Veza ne može ići kroz reverse proxy, pa upiši IP adresu i port servera.
 - **Token daje puni pristup Dockeru na tom serveru**, dakle root. Čuvaj ga kao lozinku, a port 8687 drži unutar svoje mreže.

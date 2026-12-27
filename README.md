@@ -220,7 +220,7 @@ services:
       - /app/data
 ```
 
-- **Several servers:** the Docker page gets a server picker, the Overview one card per server. Containers, stacks, images and backups are separate for each server; all backups are stored with ArrHub. A server that is down does not hide the others.
+- **Several servers:** the Docker page shows the connected servers by name and you choose one there; the Overview has one card per server. Containers, stacks, images and backups are separate for each server; all backups are stored with ArrHub. A server that is down does not hide the others.
 - **Removing a server:** *Remove server* on the Docker page. Only ArrHub forgets it: its containers and the agent keep running, and its backups stay. Add the same address again and its saved stacks are back. To remove the agent too, run `docker rm -f arrhub-agent` on the server.
 - **Encrypted.** ArrHub and the agent talk over TLS with a key made from the token. Both must know the token, and it never travels over the network. No certificates to install. The connection cannot go through a reverse proxy, so use the server's IP address and port.
 - **The token gives full access to Docker on that server**, which means root. Keep it like a password, and keep port 8687 inside your network.
