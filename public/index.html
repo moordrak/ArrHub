@@ -256,6 +256,10 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 #dkDelRel label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}#dkDelRel input{margin-top:4px;flex:none}#dkDelRel b{font:500 12.5px var(--mono)}#dkDelRel .kp{padding-left:22px}#dkDelRel .er{color:var(--err)}#dkDelRel a,#bkList a{color:var(--accent-text,var(--accent))}#dkDelRel .vw{color:var(--muted);padding-left:22px}#dkDelRel .hidden,#dkDelText.hidden,#dkDelYes.hidden{display:none}
 #dkDelErr{color:var(--err);overflow-wrap:anywhere}.dkdelb{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #dkDelYes{background:var(--err);border-color:var(--err);color:#fff;font-weight:600}
+#agModal .ovw{width:min(720px,100%);height:auto;max-height:100%;overflow:auto;padding:20px;gap:12px;font-size:13.5px;line-height:1.5}#agModal p{margin:0}
+#agModal h4{margin:8px 0 0;font-size:15px;display:flex;gap:10px;align-items:center}#agModal h4 i{font-style:normal;font-size:12.5px;width:24px;height:24px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent)}
+#agMode{align-self:flex-start}.agcode{position:relative}.agcode textarea{display:block;width:100%;background:var(--panel2);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:10px 12px;font:12px/1.5 var(--mono);resize:none;overflow-x:auto}.agcode .btn{position:absolute;top:8px;right:8px}
+#dkHosts{flex-wrap:wrap}#dkHosts button{display:inline-flex;align-items:center;gap:8px}#dkHosts.hidden{display:none}
 .dkrow .job{grid-column:1/-1;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dkrow .job .bar{flex:1;min-width:120px;height:5px}
 .dkrow .job.err{color:var(--err)}
@@ -600,7 +604,9 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
         <span class="muted" id="dkChecked"></span>
         <button class="btn" type="button" id="dkCheck" data-i18n="dk.check">Check for updates</button>
         <button class="btn p hidden" type="button" id="dkUpdAll"></button>
+        <button class="btn" type="button" id="dkAgent" data-i18n="ag.btn">+ Add server</button>
       </div>
+      <div class="seg hidden" id="dkHosts" style="margin-top:10px"></div>
       <div class="dkbar" style="margin-top:10px">
         <div class="seg" id="dkFilter">
           <button type="button" data-f="all" class="on" data-i18n="dk.f.all">All</button>
@@ -869,8 +875,10 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
           <div class="field"><label data-i18n="set.apiKey">API key</label><input name="bazarr.apiKey" type="password" autocomplete="new-password"><span class="hint">Bazarr → Settings → General → Security</span></div>
           <div class="test"><button type="button" class="btn" data-test="bazarr" data-i18n="set.test">Test connection</button><span class="r"></span></div>
         </div>
-        <div class="card" style="border-top:3px solid var(--docker)">
+        <div class="card" id="dkSetCard" style="border-top:3px solid var(--docker)">
           <h2><span class="dot" style="background:var(--docker)"></span>Docker</h2>
+          <div class="test" style="margin-bottom:12px"><button type="button" class="btn" id="setAgent" style="white-space:nowrap" data-i18n="ag.btn">+ Add server</button><span class="hint" style="font-size:11.5px;color:var(--muted)" data-i18n="ag.setHint">Installs the ArrHub agent on a server and connects to it. The easiest way, also for several servers.</span></div>
+          <div class="field"><label data-i18n="ag.name">Server name</label><input name="docker.name" placeholder="Docker" autocomplete="off" maxlength="40"></div>
           <div class="field"><label data-i18n="set.dockerUrl">Docker address</label><input name="docker.url" placeholder="http://192.168.1.20:2375 · ssh://arrhub@192.168.1.20" autocomplete="off"><span class="hint" data-i18n-html="set.dockerUrlHint">Address of the Docker host. Recommended: a <b>docker-socket-proxy</b> on that host (<code>http://host:2375</code>). Also <code>https://host:2376</code> with TLS certificates, or <code>unix:///var/run/docker.sock</code> if ArrHub runs on the same host.</span></div>
           <div class="field"><label data-i18n="set.link">Link in cards (optional)</label><input name="docker.link" placeholder="https://portainer.example.com" data-i18n-ph="set.dockerLinkPh" autocomplete="off"><span class="hint" data-i18n="set.dockerLinkHint">E.g. Portainer or Dockge, opened from the Docker card.</span></div>
           <div class="field"><label data-i18n="set.dockerWebHost">Address for opening containers (optional)</label><input name="docker.webHost" placeholder="192.168.1.20" data-i18n-ph="set.dockerWebHostPh" autocomplete="off"><span class="hint" data-i18n="set.dockerWebHostHint">Host name or IP of the Docker host used for the container web pages. Empty = the host from the Docker address.</span></div>
@@ -882,6 +890,9 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
             <div class="field"><label data-i18n="set.npmUser">E-mail</label><input name="npm.user" placeholder="admin@example.com" autocomplete="section-npm username"></div>
             <div class="field"><label data-i18n="set.npmPass">Password</label><input name="npm.pass" type="password" autocomplete="new-password"></div>
             <div class="test" style="margin-bottom:8px"><button type="button" class="btn" data-test="npm" data-i18n="set.test">Test connection</button><span class="r"></span></div>
+          </details>
+          <details class="dktls"><summary data-i18n="ag.setTitle">ArrHub agent (only for agent://)</summary>
+            <div class="field"><label data-i18n="ag.token">Agent token</label><input name="docker.token" type="password" autocomplete="new-password"><span class="hint" data-i18n="ag.tokenHint">The same as ARRHUB_AGENT_TOKEN in the agent's container.</span></div>
           </details>
           <details class="dktls" id="dkSsh"><summary data-i18n="set.dockerSsh">SSH (only for ssh://)</summary>
             <div class="field"><label data-i18n="set.dockerSshKey">Private SSH key</label><textarea name="docker.sshKey" rows="3" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea>
@@ -1021,6 +1032,30 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
     <div id="dkDelRel"></div>
     <div id="dkDelErr" role="alert"></div>
     <div class="dkdelb"><button class="btn" type="button" id="dkDelNo" data-i18n="dk.del.no">Cancel</button><button class="btn" type="button" id="dkDelYes"></button></div>
+  </div>
+</div>
+<div id="agModal" class="ovl hidden" role="dialog" aria-modal="true" aria-labelledby="agTitle">
+  <div class="ovw glass">
+    <div class="ovh"><b id="agTitle" data-i18n="ag.title">Add a Docker server</b><span class="sp"></span>
+      <button class="btn" type="button" id="agClose" aria-label="Close">✕</button></div>
+    <p data-i18n="ag.intro">On every server with Docker runs a small container, the ArrHub agent. ArrHub controls that server's Docker through it, so a socket proxy is not needed.</p>
+    <div class="notice warn hidden" id="agLogin" data-i18n="ag.login">Docker control needs an ArrHub login. Set one in Settings → ArrHub login.</div>
+    <h4><i>1</i><span data-i18n="ag.step1">Install the agent on the server</span></h4>
+    <div class="seg" id="agMode"><button type="button" data-m="compose">Compose / Portainer</button><button type="button" data-m="run" data-i18n="ag.run">One command</button></div>
+    <p id="agHow"></p>
+    <div class="agcode"><textarea id="agCode" readonly spellcheck="false" wrap="off"></textarea><button class="btn" type="button" id="agCopy" data-i18n="set.copy">Copy</button></div>
+    <p class="muted" data-i18n="ag.safe">The token gives full access to Docker on that server: keep it like a password. The connection is encrypted with it. Keep port 8687 inside your network, never open it to the internet.</p>
+    <h4><i>2</i><span data-i18n="ag.step2">Connect ArrHub to it</span></h4>
+    <form id="agForm" autocomplete="off">
+      <div class="row2">
+        <div class="field"><label for="agAddr" data-i18n="ag.ip">Address of the server</label><input id="agAddr" required placeholder="192.168.1.20" autocomplete="off"></div>
+        <div class="field"><label for="agName" data-i18n="ag.name">Server name</label><input id="agName" placeholder="Docker VM" autocomplete="off" maxlength="40"></div>
+      </div>
+      <div class="field" id="agReplaceBox"><label for="agReplace" data-i18n="ag.as">Add as</label><select id="agReplace"></select><span class="hint" data-i18n="ag.asHint">For a server that ArrHub already controls, e.g. through a socket proxy, choose it here. Its stacks and backups stay.</span></div>
+      <details class="dktls"><summary data-i18n="ag.own">The agent already runs with another token</summary>
+        <div class="field"><label for="agToken" data-i18n="ag.token">Agent token</label><input id="agToken" autocomplete="off" spellcheck="false"><span class="hint" data-i18n="ag.tokenHint">The same as ARRHUB_AGENT_TOKEN in the agent's container.</span></div></details>
+      <div class="test"><button class="btn p" id="agGo" data-i18n="ag.go">Connect</button><span class="r" id="agMsg" role="status"></span></div>
+    </form>
   </div>
 </div>
 <div id="dkWebMenu" class="hidden" role="menu"></div>

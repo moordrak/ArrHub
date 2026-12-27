@@ -7,7 +7,7 @@ LABEL org.opencontainers.image.title="ArrHub" \
       org.opencontainers.image.version="${VERSION}"
 
 WORKDIR /app
-COPY package.json server.js compose.js ./
+COPY package.json server.js compose.js agent.js healthcheck.js ./
 COPY lib ./lib
 COPY public ./public
 COPY proxmox/arr-stack-lxc.sh ./proxmox/
@@ -17,12 +17,11 @@ RUN apk add --no-cache openssh-client && mkdir -p /app/data && chown node:node /
 ENV NODE_ENV=production \
     PORT=8686 \
     ARRHUB_CONFIG=/app/data/config.json
-EXPOSE 8686
+EXPOSE 8686 8687
 VOLUME /app/data
 USER node
 
-# 401 also counts as healthy (login enabled)
-HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
-  CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/api/config').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"
+# `node agent.js` runs the ArrHub agent instead (Docker → Add server)
+HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 CMD ["node", "healthcheck.js"]
 
 CMD ["node", "server.js"]

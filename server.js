@@ -15,9 +15,10 @@ const { arr, qb, nzb, seerr, prowlarr, makeProwlarr, bazarr, makeBazarr, PAGE_SI
 const { libraryMedia, serviceIcon, cover } = require('./lib/media');
 const { serviceLogs, noteService } = require('./lib/logs');
 const { serviceLinks, about, friendlyError } = require('./lib/about');
-const { saveSettings, testService } = require('./lib/settings');
+const { saveSettings, testService, addDockerAgent } = require('./lib/settings');
+const dockerHosts = require('./lib/docker/hosts');
 const { dockerOn, sshKeygen, sshPublic, dockerErr } = require('./lib/docker/api');
-const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dk, checkUpdates, startUpdate, dockerAction, dockerLogs, jobs } = require('./lib/docker/containers');
+const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dkState, checkUpdates, startUpdate, dockerAction, dockerLogs, jobs } = require('./lib/docker/containers');
 const { stackList, stackRead, stackOp, dockerImages, removeImages } = require('./lib/docker/stacks');
 const { containerRelated, startBackup, startRestore, backupList, backupFile, backupDelete } = require('./lib/docker/backup');
 const { startRemove } = require('./lib/docker/remove');
@@ -52,7 +53,7 @@ const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.
 const PUBLIC = path.join(__dirname, 'public');
 
 const routes = {
-  'GET /api/config': async () => ({ ...Object.fromEntries(SERVICES.map(k => [k, enabled(k)])), docker: dockerOn(), dockerLocked: dockerLocked(), refresh: config.cfg.refresh, auth: !!config.cfg.auth.user, ui: config.cfg.ui, version: VERSION, links: serviceLinks(), qbServers: qb.servers() }),
+  'GET /api/config': async () => ({ ...Object.fromEntries(SERVICES.map(k => [k, enabled(k)])), docker: dockerOn(), dockerHosts: dockerHosts.hosts().map(h => ({ id: h.id, name: h.name })), dockerLocked: dockerLocked(), refresh: config.cfg.refresh, auth: !!config.cfg.auth.user, ui: config.cfg.ui, version: VERSION, links: serviceLinks(), qbServers: qb.servers() }),
   'GET /api/media': q => libraryMedia(q.get('refresh') === '1'),
   'GET /api/about': q => about(q.get('refresh') === '1'),
   'GET /api/icon/:svc': async (q, b, p) => {
@@ -66,11 +67,16 @@ const routes = {
   'GET /api/tools/lxc-script': async () => ({ __raw: fs.readFileSync(path.join(__dirname, 'proxmox', 'arr-stack-lxc.sh')), type: 'text/plain; charset=utf-8', headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' } }),
   'GET /api/logs/:src': (q, b, p) => serviceLogs(p.src),
   'POST /api/settings': (q, b) => saveSettings(b.values),
-  'POST /api/settings/test': (q, b) => b.service === 'docker' ? dockerTest(b.values) : b.service === 'npm' ? npmTest(b.values) : testService(b.service, b.values, b.server),
-  'GET /api/docker': () => dockerSummary(),
+  'POST /api/settings/test': (q, b) => b.service === 'docker' ? dockerTest(b.values, b.server) : b.service === 'npm' ? npmTest(b.values) : testService(b.service, b.values, b.server),
+  'GET /api/docker': async () => {
+    const d = await dockerSummary(), bad = d.hosts.filter(h => h.error);
+    noteService('docker', bad.length ? bad.map(h => (d.hosts.length > 1 ? `${h.name}: ` : '') + h.logError).join(' · ') : undefined);
+    return { hosts: d.hosts.map(({ logError, ...h }) => h) };
+  },
+  'POST /api/settings/docker-agent': (q, b) => addDockerAgent(b),
   'POST /api/settings/docker-sshkey': () => sshKeygen(),
   'GET /api/settings/docker-sshpub': () => sshPublic(),
-  'GET /api/docker/containers': async q => ({ containers: await dockerContainers(q.get('stats') === '1'), info: await dockerInfo().catch(() => null), checkedAt: dk.checkedAt || null, checking: dk.checking }),
+  'GET /api/docker/containers': async q => ({ containers: await dockerContainers(q.get('stats') === '1'), info: await dockerInfo().catch(() => null), checkedAt: dkState().checkedAt || null, checking: dkState().checking }),
   'POST /api/docker/check': async () => { checkUpdates(true).catch(() => {}); return { checking: true }; },
   'POST /api/docker/containers/:id/update': (q, b, p) => startUpdate(p.id),
   'POST /api/docker/containers/:id/remove': (q, b, p) => startRemove(p.id, b),
@@ -158,9 +164,11 @@ server.on('upgrade', (r, socket, head) => {
   // WebSockets have no CORS: without this any website could open a shell in a container
   if (!sameOrigin(r)) { console.warn('docker: terminal – refused a connection from another website (' + String(r.headers.origin).slice(0, 100) + ')'); return socket.end('HTTP/1.1 403 Forbidden\r\n\r\n'); }
   if (!dockerOn() || dockerLocked()) return socket.end('HTTP/1.1 400 Bad Request\r\n\r\n');
+  const host = u.searchParams.get('host');
+  if (host && !dockerHosts.hosts().some(h => h.id === host)) return socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
   const ws = wsAccept(r, socket, head);
   if (!ws) return;
-  langStore.run(requestLang(r), () => dockerTerminal(ws, decodeURIComponent(m[1]), Number(u.searchParams.get('cols')) || 80, Number(u.searchParams.get('rows')) || 24)
+  langStore.run(requestLang(r), () => dockerHosts.runOn(host, () => dockerTerminal(ws, decodeURIComponent(m[1]), Number(u.searchParams.get('cols')) || 80, Number(u.searchParams.get('rows')) || 24))
     .catch(e => console.warn('docker: terminal – ' + e.message)));
 });
 // last line of defence: log and keep running instead of exiting
@@ -188,7 +196,8 @@ async function handle(r, res) {
     if (!['config', 'settings', 'media', 'cover', 'about', 'icon', 'logs', 'docker', 'tools', 'apps'].includes(svc) && !enabled(svc)) return send(res, 400, { error: T('notConfigured', { svc }) });
     try {
       const body = r.method === 'POST' ? await readBody(r) : {};
-      const out = await m.fn(u.searchParams, body, m.params);
+      const run = () => m.fn(u.searchParams, body, m.params);
+      const out = await (svc === 'docker' ? dockerHosts.runOn(u.searchParams.get('host'), run) : run());   // ?host=<id>: which Docker server
       if (out?.__raw) {
         res.writeHead(200, { 'Content-Type': out.type, 'Cache-Control': 'private, max-age=86400', ...(out.headers || {}) });
         return res.end(out.__raw);
@@ -197,7 +206,7 @@ async function handle(r, res) {
         res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': fs.statSync(out.__file).size, 'Content-Disposition': `attachment; filename="${out.name}"`, 'Cache-Control': 'no-store' });
         return fs.createReadStream(out.__file).on('error', () => res.destroy()).pipe(res);
       }
-      if (r.method === 'GET' && (SERVICES.includes(svc) || svc === 'docker') && u.pathname === `/api/${svc}`) noteService(svc);
+      if (r.method === 'GET' && SERVICES.includes(svc) && u.pathname === `/api/${svc}`) noteService(svc);
       send(res, 200, out ?? { ok: true });
     } catch (e) {
       const msg = friendlyError(e);

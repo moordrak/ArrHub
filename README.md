@@ -37,7 +37,7 @@ and proxies the calls, so the browser never sees secrets and there are no CORS p
 - **Bazarr** – missing subtitles for episodes and movies, providers paused by Bazarr (e.g. after too many requests) and health warnings; *Search missing* starts Bazarr's search; history of downloaded, upgraded and synced subtitles
 - **Offline mode** – Settings → *Network*: ArrHub then talks only to your services – no update check, no images from TMDB/TVDB; posters come from Radarr/Sonarr and Seerr's image cache (also `ARRHUB_OFFLINE=true`)
 - **Live header** – every tab shows download and upload speed, each with its own graph of the last minutes, and the free space where your download clients save
-- **Docker control** – every container on your Docker host with state, health, CPU/RAM and update status; start, stop, restart, delete, logs and one-click updates with automatic rollback, a **compose editor** for pasting a `docker-compose.yml` and starting it, and cleanup of unused images (see [Docker control](#docker-control))
+- **Docker control** – every container on one or more Docker servers with state, health, CPU/RAM and update status; start, stop, restart, delete, logs and one-click updates with automatic rollback, a **compose editor** for pasting a `docker-compose.yml` and starting it, and cleanup of unused images (see [Docker control](#docker-control))
 - **Glass layout** – menu on the left and a frosted, 70 % transparent glass frame behind the cards, so the dynamic background shows through; on phones the menu opens with ☰
 - **Logs** – read ArrHub's own log and the logs of Radarr, Sonarr, qBittorrent, NZBGet, Seerr, Prowlarr and Bazarr in one tab, filter by level, search, auto-refresh and download
 - **Own CA certificate** – paste your certificate authority's certificate (PEM) in Settings → *SSL / TLS* and ArrHub fully verifies your `https://` services against it, including the host name. Also `ARRHUB_CA` (PEM text) or `ARRHUB_CA_FILE` (path to a .crt/.pem)
@@ -76,7 +76,7 @@ the card links `RADARR_LINK, SONARR_LINK, NZBGET_LINK, QBIT_LINK, SEERR_LINK, PR
 self-signed certificates `RADARR_INSECURE, SONARR_INSECURE, NZBGET_INSECURE, QBIT_INSECURE, SEERR_INSECURE, PROWLARR_INSECURE, BAZARR_INSECURE` (`true`/`false`),
 own CA `ARRHUB_CA` (PEM) or `ARRHUB_CA_FILE` (path),
 offline mode `ARRHUB_OFFLINE` (`true`/`false`),
-Docker `ARRHUB_DOCKER_URL`, `ARRHUB_DOCKER_SSH_KEY` / `ARRHUB_DOCKER_SSH_KEY_FILE`, `ARRHUB_DOCKER_CERT_PATH` (or `ARRHUB_DOCKER_CA`, `ARRHUB_DOCKER_CERT`, `ARRHUB_DOCKER_KEY`), `ARRHUB_DOCKER_CLEANUP`, `ARRHUB_DOCKER_LINK`, `ARRHUB_DOCKER_WEB_HOST`, `ARRHUB_DOCKER_NOAUTH`, extra allowed origins `ARRHUB_ORIGINS`, Nginx Proxy Manager `ARRHUB_NPM_URL`, `ARRHUB_NPM_USER`, `ARRHUB_NPM_PASS`, and for the look
+Docker `ARRHUB_DOCKER_URL`, `ARRHUB_DOCKER_TOKEN`, `ARRHUB_DOCKER_NAME`, `ARRHUB_DOCKER_SSH_KEY` / `ARRHUB_DOCKER_SSH_KEY_FILE`, `ARRHUB_DOCKER_CERT_PATH` (or `ARRHUB_DOCKER_CA`, `ARRHUB_DOCKER_CERT`, `ARRHUB_DOCKER_KEY`), `ARRHUB_DOCKER_CLEANUP`, `ARRHUB_DOCKER_LINK`, `ARRHUB_DOCKER_WEB_HOST`, `ARRHUB_DOCKER_NOAUTH`, extra allowed origins `ARRHUB_ORIGINS`, Nginx Proxy Manager `ARRHUB_NPM_URL`, `ARRHUB_NPM_USER`, `ARRHUB_NPM_PASS`, and for the look
 `ARRHUB_THEME, ARRHUB_ACCENT, ARRHUB_BACKGROUND, ARRHUB_BG_INTENSITY, ARRHUB_BG_REACTIVE, ARRHUB_LANG` (`en`, `hr`, `auto`),
 `ARRHUB_CARD_ICONS` (`true`/`false`), `ARRHUB_CARD_ICON_STRENGTH` (3–30).
 They take precedence over the file, so those fields are locked in Settings. `ARRHUB_CONFIG` changes the file path.
@@ -195,7 +195,37 @@ The **Docker** tab shows every container on your Docker host – grouped by comp
 - With a socket proxy this needs `ALLOW_ARCHIVE=1` and, for volumes, `VOLUMES=1` (containers started with `--rm` also `ALLOW_PAUSE=1` and `ALLOW_UNPAUSE=1`).
 - Folders are emptied and filled by a short-lived container without network, made from the app's own image (or `busybox` when that has no shell).
 
-**Setup (recommended): a socket proxy on the Docker host.** It gives ArrHub only the parts of the Docker API it needs instead of the full socket. Add it to the compose file on your Docker VM:
+**Setup (recommended): the ArrHub agent.** A small container on every server with Docker; ArrHub controls that server's Docker through it. One ArrHub can control any number of servers, and a socket proxy is not needed.
+
+1. In ArrHub → **Docker → + Add server** (or Settings → Docker) copy the compose file or the one-line command. It already contains a new token for that server.
+2. Start it on the server: in Portainer *Stacks → Add stack → Web editor*, or with `docker compose up -d`, or by running the command.
+3. Back in ArrHub enter the server's address and a name, and click **Connect**. To replace the connection of a server that ArrHub already controls (e.g. through a socket proxy), choose it under *Add as* – its stacks and backups stay. The socket proxy can then be removed.
+
+```yaml
+services:
+  arrhub-agent:
+    image: ghcr.io/moordrak/arrhub:latest
+    container_name: arrhub-agent
+    command: ["node", "agent.js"]
+    user: "0:0"
+    restart: unless-stopped
+    ports:
+      - "8687:8687"
+    environment:
+      - ARRHUB_AGENT_TOKEN=PASTE_THE_TOKEN_FROM_ARRHUB_HERE
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    tmpfs:
+      - /app/data
+```
+
+- **Several servers:** the Docker page gets a server picker, the Overview one card per server. Containers, stacks, images and backups are separate for each server; all backups are stored with ArrHub. A server that is down does not hide the others.
+- **Encrypted.** ArrHub and the agent talk over TLS with a key made from the token. Both must know the token, and it never travels over the network. No certificates to install. The connection cannot go through a reverse proxy, so use the server's IP address and port.
+- **The token gives full access to Docker on that server**, which means root. Keep it like a password, and keep port 8687 inside your network.
+- **Updating an agent:** the *Update* button on the agent's own container replaces it and puts the old one back if the new one does not start. ArrHub does not stop or delete the agent.
+- Variables of the agent: `ARRHUB_AGENT_TOKEN` (32 to 128 letters, digits, `-` or `_`), `ARRHUB_AGENT_PORT` (default 8687), `DOCKER_SOCK`. For the first server ArrHub also takes `ARRHUB_DOCKER_URL=agent://<ip>:8687`, `ARRHUB_DOCKER_TOKEN` and `ARRHUB_DOCKER_NAME`.
+
+**Or a socket proxy on the Docker host.** It gives ArrHub only the parts of the Docker API it needs instead of the full socket. Add it to the compose file on your Docker VM:
 
 ```yaml
 services:
