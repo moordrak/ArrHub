@@ -17,7 +17,7 @@ const { serviceLogs, noteService } = require('./lib/logs');
 const { serviceLinks, about, friendlyError } = require('./lib/about');
 const { saveSettings, testService } = require('./lib/settings');
 const { dockerOn, sshKeygen, sshPublic, dockerErr } = require('./lib/docker/api');
-const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dk, checkUpdates, startUpdate, dockerAction, dockerLogs, jobs } = require('./lib/docker/containers');
+const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dk, checkUpdates, startUpdate, dockerAction, removeContainer, dockerLogs, jobs } = require('./lib/docker/containers');
 const { stackList, stackRead, stackOp, dockerImages, removeImages } = require('./lib/docker/stacks');
 const { npmTest } = require('./lib/docker/web');
 const { wsAccept, dockerTerminal } = require('./lib/docker/terminal');
@@ -71,6 +71,7 @@ const routes = {
   'GET /api/docker/containers': async q => ({ containers: await dockerContainers(q.get('stats') === '1'), info: await dockerInfo().catch(() => null), checkedAt: dk.checkedAt || null, checking: dk.checking }),
   'POST /api/docker/check': async () => { checkUpdates(true).catch(() => {}); return { checking: true }; },
   'POST /api/docker/containers/:id/update': (q, b, p) => startUpdate(p.id),
+  'POST /api/docker/containers/:id/remove': (q, b, p) => removeContainer(p.id, { volumes: b.volumes === true }),
   'POST /api/docker/containers/:id/:action': (q, b, p) => dockerAction(p.id, p.action),
   'GET /api/docker/containers/:id/logs': (q, b, p) => dockerLogs(p.id, q.get('tail')),
   'GET /api/docker/stacks': () => stackList(),
