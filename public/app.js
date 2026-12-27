@@ -673,6 +673,7 @@ const DK_ICONS = {
   restart: svgI('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   stop: svgI('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
   start: svgI('<path d="M7 5v14l12-7z"/>'),
+  backup: svgI('<path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/>'),
   del: svgI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   update: svgI('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/>'),
 };
@@ -753,6 +754,7 @@ function dkRow(c) {
     c.update.state !== 'pinned' && !c.self ? (c.update.state === 'available'
       ? `<button class="btn ib upd" data-dk="update" title="${esc(t('dk.update'))}"${dis}>${DK_ICONS.update}${t('dk.update')}</button>`
       : ib('update', 'update', t('dk.update'), dis)) : '',
+    c.self ? '' : ib('backup', 'backup', t('bk.make'), dis),
     c.self ? '' : ib('del', 'del', t('dk.del'), dis),
   ].join('');
   return `<div class="card dkrow" data-id="${esc(c.id)}" data-name="${esc(c.name)}">
@@ -808,12 +810,70 @@ $('#dkList').addEventListener('click', async e => {
   if (a === 'logs') return dkOpenLogs(c);
   if (a === 'term') return openTerm(c);
   if (a === 'del') return dkDelOpen(c);
+  if (a === 'backup') return bkMake(c);
   if (a === 'update') { if (confirm(t('dk.confirmUpdate', { name: c.name }))) dkUpdate(c); return; }
   if ((a === 'stop' || a === 'restart') && !confirm(t('dk.confirm.' + a, { name: c.name }))) return;
   b.disabled = true;
   try { await api(`docker/containers/${encodeURIComponent(c.id)}/${a}`, {}); toast(`${c.name}: ${t('dk.done.' + a)}`); }
   catch (err) { toast(t('c.error', { msg: err.message })); }
   loadDocker();
+});
+// waits for a server job; step(job) is called on every change
+async function dkWait(j, step) {
+  while (j.state === 'running') { step(j); await new Promise(r => setTimeout(r, 700)); j = await api('docker/jobs/' + j.id); }
+  if (j.state === 'error') throw new Error(j.error);
+  return j.result;
+}
+// ---- backups: make one, list, restore, delete ----
+const bk = { list: [], busy: false };
+const bkDate = b => new Date(b.createdAt).toLocaleString(I18N.locale, { dateStyle: 'medium', timeStyle: 'short' });
+const bkFiles = b => b.files.length ? b.files.map(f => `<div class="kp"><a href="/api/docker/backups/${encodeURIComponent(b.id)}/${encodeURIComponent(f.file)}" download title="${esc(f.name)}">${esc(f.path)}</a> <span class="muted">${size(f.size)}</span></div>`).join('') : `<div class="kp muted">${t('bk.noData')}</div>`;
+async function bkMake(c) {
+  if (!confirm(t('bk.confirm', { name: c.name }))) return;
+  const row = () => document.querySelector(`.dkrow[data-name="${CSS.escape(c.name)}"]`);
+  try {
+    const r = await dkWait(await api(`docker/containers/${encodeURIComponent(c.id)}/backup`, {}), j => { dk.jobs[c.name] = j; if (row()) renderDocker(); });
+    delete dk.jobs[c.name];
+    toast((r.startError ? t('bk.notStarted', { name: c.name, msg: r.startError }) : t('bk.done', { name: c.name })) + (r.skipped.length ? ' · ' + t('bk.skipped', { names: r.skipped.join(', ') }) : ''));
+  } catch (e) { delete dk.jobs[c.name]; alert(t('c.error', { msg: e.message })); }
+  renderDocker(); loadDocker();
+}
+async function bkLoad() {
+  try { const d = await api('docker/backups'); bk.list = d.backups; $('#bkSum').textContent = t('bk.sum', { n: d.backups.length, size: size(d.size) }); $('#bkDir').textContent = d.dir; }
+  catch (e) { $('#bkList').innerHTML = `<div class="error" style="padding:14px">${esc(e.message)}</div>`; return; }
+  bkRender();
+}
+function bkRender() {
+  const dis = bk.busy ? ' disabled' : '';
+  $('#bkList').innerHTML = !bk.list.length ? `<div class="empty" style="padding:30px">${t('bk.none')}</div>`
+    : `<table><tr><th>${t('bk.c.name')}</th><th>${t('bk.c.when')}</th><th>${t('bk.c.files')}</th><th></th></tr>` + bk.list.map(b => `<tr data-bk="${esc(b.id)}">
+      <td><b>${esc(b.name)}</b><div class="muted mono">${esc(b.image)}</div></td><td>${esc(bkDate(b))}<div><span class="tag">${esc(t('bk.r.' + b.reason))}</span></div></td>
+      <td>${bkFiles(b)}</td><td class="r"><button class="btn p" type="button" data-bka="restore"${dis}>${t('bk.restore')}</button> <button class="btn d" type="button" data-bka="delete"${dis}>${t('c.delete')}</button></td></tr>`).join('') + '</table>';
+}
+function bkMsg(html, err) { const m = $('#bkMsg'); m.innerHTML = html; m.classList.toggle('er', !!err); }
+$('#dkBackups').onclick = () => { $('#bkModal').classList.remove('hidden'); if (!bk.busy) bkMsg(''); bkLoad(); };
+$('#bkClose').onclick = () => $('#bkModal').classList.add('hidden');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('#bkModal').classList.add('hidden'); });
+$('#bkList').addEventListener('click', async e => {
+  const btn = e.target.closest('[data-bka]'); if (!btn || bk.busy) return;
+  const b = bk.list.find(x => x.id === btn.closest('tr').dataset.bk); if (!b) return;
+  const v = { name: b.name, date: bkDate(b) }, url = 'docker/backups/' + encodeURIComponent(b.id);
+  if (btn.dataset.bka === 'delete') {
+    if (!confirm(t('bk.confirmDelete', v))) return;
+    try { await api(url + '/delete', {}); toast(t('c.deleted')); } catch (err) { bkMsg(esc(t('c.error', { msg: err.message })), true); }
+    return bkLoad();
+  }
+  await loadDocker();   // the question depends on whether the container exists right now
+  const exists = dk.list.some(c => c.name === b.name);
+  if (!confirm(t(exists ? 'bk.confirmReplace' : 'bk.confirmRestore', v))) return;
+  bk.busy = true; bkRender(); bkMsg(esc(t('dk.step.checking')));
+  try {
+    const r = await dkWait(await api(url + '/restore', { replace: exists }), j => bkMsg(`<b>${esc(b.name)}</b> ${esc(t('dk.step.' + j.step))}${j.step === 'pulling' && j.progress != null ? ` ${j.progress}%` : ''}`));
+    const bf = r.before ? ' ' + esc(t('bk.before', { id: r.before })) : '';
+    if (r.failed.length) bkMsg(esc(t('bk.problems', v)) + r.failed.map(f => `<div>${f.kind ? esc(t('dk.del.' + f.kind)) + ' ' : ''}<b>${esc(f.name)}</b> ${esc(f.error)}</div>`).join('') + bf, true);
+    else bkMsg('✓ ' + esc(t('bk.restored', v)) + '.' + bf);
+  } catch (err) { bkMsg(esc(t('c.error', { msg: err.message })), true); }
+  bk.busy = false; bkLoad(); loadDocker();
 });
 // ---- delete a container: says what goes and what stays before anything happens ----
 const dkDel = { c: null, busy: false };
@@ -829,25 +889,56 @@ function dkDelOpen(c) {
   $('#dkDelTitle').textContent = t('dk.del.title', { name: c.name });
   $('#dkDelImg').textContent = c.image;
   $('#dkDelNotes').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
-  $('#dkDelVol').checked = false; $('#dkDelVolBox').classList.toggle('hidden', !c.anonVolumes);
-  $('#dkDelVolT').textContent = t('dk.del.vol', { n: c.anonVolumes || 0 });
-  $('#dkDelErr').textContent = '';
+  $('#dkDelErr').textContent = ''; $('#dkDelText').classList.remove('hidden');
+  $('#dkDelYes').classList.remove('hidden'); $('#dkDelNo').textContent = t('dk.del.no');
   dkDelBusy(false);
   $('#dkDelModal').classList.remove('hidden'); $('#dkDelNo').focus();
+  dkDelLoad(c);
 }
-function dkDelBusy(on) { dkDel.busy = on; $('#dkDelYes').disabled = $('#dkDelNo').disabled = $('#dkDelVol').disabled = on; $('#dkDelYes').textContent = t(on ? 'dk.del.busy' : 'dk.del'); }
+// what the container leaves behind: ticked = used by nothing else, below it what stays and why
+async function dkDelLoad(c) {
+  const box = $('#dkDelRel');
+  box.innerHTML = `<div class="muted">${t('c.loading')}</div>`; $('#dkDelYes').disabled = true;
+  let r;
+  try { r = await api(`docker/containers/${encodeURIComponent(c.id)}/related`); }
+  catch (e) { if (dkDel.c === c) { box.innerHTML = ''; $('#dkDelErr').textContent = t('c.error', { msg: e.message }); $('#dkDelYes').disabled = false; } return; }
+  if (dkDel.c !== c) return;
+  const items = [{ kind: 'image', ...r.image, note: r.image.size ? size(r.image.size) : '' },
+    ...r.volumes.map(v => ({ kind: 'volume', ...v, label: v.anonymous ? v.name.slice(0, 12) + '…' : v.name, note: (v.anonymous ? t('dk.del.anon') + ' · ' : '') + v.path })),
+    ...r.folders.map(f => ({ kind: 'folder', ...f, note: f.path })), ...r.networks.map(n => ({ kind: 'network', ...n }))];
+  const text = (i, note) => `<span><span class="muted">${esc(t('dk.del.' + i.kind))}</span> <b title="${esc(i.name)}">${esc(i.label || i.name)}</b>${note ? ` <span class="muted">${esc(note)}</span>` : ''}</span>`;
+  const own = items.filter(i => !i.usedBy.length && !i.why);
+  const kept = items.filter(i => i.usedBy.length || i.why).map(i => text(i, i.usedBy.length ? t('dk.del.usedBy', { names: i.usedBy.join(', ') }) : t('dk.del.why.' + i.why)));
+  box.innerHTML = (own.length ? `<h4>${t('dk.del.all')}</h4>${own.map(i => `<label><input type="checkbox" checked data-kind="${i.kind}" data-name="${esc(i.name)}">${text(i, i.note)}</label>`).join('')}` : '')
+    + (own.some(i => i.kind === 'volume' || i.kind === 'folder') ? `<div class="vw">${t('dk.del.volWarn')}</div>` : '')
+    + (kept.length ? `<h4>${t('dk.del.keeps')}</h4>${kept.map(k => `<div class="kp">${k}</div>`).join('')}` : '');
+  box.onchange = () => box.querySelector('.vw')?.classList.toggle('hidden', !box.querySelector('[data-kind=volume]:checked, [data-kind=folder]:checked'));
+  $('#dkDelYes').disabled = false;
+}
+function dkDelBusy(on) { dkDel.busy = on; $('#dkDelYes').disabled = $('#dkDelNo').disabled = on; document.querySelectorAll('#dkDelRel input').forEach(x => { x.disabled = on; }); $('#dkDelYes').textContent = t(on ? 'dk.del.busy' : 'dk.del'); }
 function dkDelClose() { if (dkDel.busy) return; $('#dkDelModal').classList.add('hidden'); dkDel.c = null; }
 $('#dkDelNo').onclick = dkDelClose;
 $('#dkDelModal').onclick = e => { if (e.target.id === 'dkDelModal') dkDelClose(); };
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && dkDel.c) dkDelClose(); });
 $('#dkDelYes').onclick = async () => {
   const c = dkDel.c; if (!c || dkDel.busy) return;
+  const pick = k => [...document.querySelectorAll(`#dkDelRel input[data-kind=${k}]:checked`)].map(x => x.dataset.name);
+  const body = { image: pick('image').length > 0, volumes: pick('volume'), folders: pick('folder'), networks: pick('network') };
   dkDelBusy(true); $('#dkDelErr').textContent = '';
   try {
-    const r = await api(`docker/containers/${encodeURIComponent(c.id)}/remove`, { volumes: $('#dkDelVol').checked });
-    dkDelBusy(false); dkDelClose();
+    const r = await dkWait(await api(`docker/containers/${encodeURIComponent(c.id)}/remove`, body), j => { $('#dkDelYes').textContent = t('dk.step.' + j.step); });
+    dkDelBusy(false);
     delete dk.jobs[c.name]; dk.list = dk.list.filter(x => x.id !== c.id); renderDocker();
-    toast(`${c.name}: ${t('dk.done.remove')}${r.volumesKept?.length ? ' · ' + t('dk.del.volKept', { n: r.volumesKept.length }) : ''}`);
+    toast(`${c.name}: ${t('dk.done.remove')}`);
+    {   // what went, where the backup is, and what stayed although it was ticked
+      const li = (x, more) => `<div class="kp">${x.kind ? `<span class="muted">${esc(t('dk.del.' + x.kind))}</span> ` : ''}<b>${esc(x.name)}</b>${more || ''}</div>`;
+      $('#dkDelTitle').textContent = `${c.name}: ${t('dk.done.remove')}`;
+      $('#dkDelNotes').innerHTML = ''; $('#dkDelText').classList.add('hidden'); $('#dkDelYes').classList.add('hidden'); $('#dkDelNo').textContent = t('dk.del.close');
+      $('#dkDelRel').innerHTML = (r.failed.length ? `<h4>${t('dk.del.partial')}</h4>${r.failed.map(f => li(f, ` <span class="er">${esc(f.error)}</span>`)).join('')}` : '')
+        + (r.removed.length ? `<h4>${t('dk.del.gone')}</h4>${r.removed.map(x => li(x)).join('')}` : '')
+        + `<h4>${t('dk.del.backups')}</h4>${bkFiles(r.backup)}`;
+      $('#dkDelNo').focus();
+    }
   } catch (e) { dkDelBusy(false); $('#dkDelErr').textContent = t('c.error', { msg: e.message }); }
   loadDocker();
 };

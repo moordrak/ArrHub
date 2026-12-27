@@ -17,8 +17,10 @@ const { serviceLogs, noteService } = require('./lib/logs');
 const { serviceLinks, about, friendlyError } = require('./lib/about');
 const { saveSettings, testService } = require('./lib/settings');
 const { dockerOn, sshKeygen, sshPublic, dockerErr } = require('./lib/docker/api');
-const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dk, checkUpdates, startUpdate, dockerAction, removeContainer, dockerLogs, jobs } = require('./lib/docker/containers');
+const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dk, checkUpdates, startUpdate, dockerAction, dockerLogs, jobs } = require('./lib/docker/containers');
 const { stackList, stackRead, stackOp, dockerImages, removeImages } = require('./lib/docker/stacks');
+const { containerRelated, startBackup, startRestore, backupList, backupFile, backupDelete } = require('./lib/docker/backup');
+const { startRemove } = require('./lib/docker/remove');
 const { npmTest } = require('./lib/docker/web');
 const { wsAccept, dockerTerminal } = require('./lib/docker/terminal');
 const { checkAuth, sameOrigin, jsonBody, dockerLocked } = require('./lib/guard');
@@ -71,7 +73,13 @@ const routes = {
   'GET /api/docker/containers': async q => ({ containers: await dockerContainers(q.get('stats') === '1'), info: await dockerInfo().catch(() => null), checkedAt: dk.checkedAt || null, checking: dk.checking }),
   'POST /api/docker/check': async () => { checkUpdates(true).catch(() => {}); return { checking: true }; },
   'POST /api/docker/containers/:id/update': (q, b, p) => startUpdate(p.id),
-  'POST /api/docker/containers/:id/remove': (q, b, p) => removeContainer(p.id, { volumes: b.volumes === true }),
+  'POST /api/docker/containers/:id/remove': (q, b, p) => startRemove(p.id, b),
+  'POST /api/docker/containers/:id/backup': (q, b, p) => startBackup(p.id),
+  'GET /api/docker/backups': () => backupList(),
+  'GET /api/docker/backups/:id/:file': (q, b, p) => backupFile(p.id, p.file),
+  'POST /api/docker/backups/:id/restore': (q, b, p) => startRestore(p.id, b),
+  'POST /api/docker/backups/:id/delete': (q, b, p) => backupDelete(p.id),
+  'GET /api/docker/containers/:id/related': (q, b, p) => containerRelated(p.id),
   'POST /api/docker/containers/:id/:action': (q, b, p) => dockerAction(p.id, p.action),
   'GET /api/docker/containers/:id/logs': (q, b, p) => dockerLogs(p.id, q.get('tail')),
   'GET /api/docker/stacks': () => stackList(),
@@ -184,6 +192,10 @@ async function handle(r, res) {
       if (out?.__raw) {
         res.writeHead(200, { 'Content-Type': out.type, 'Cache-Control': 'private, max-age=86400', ...(out.headers || {}) });
         return res.end(out.__raw);
+      }
+      if (out?.__file) {
+        res.writeHead(200, { 'Content-Type': 'application/gzip', 'Content-Length': fs.statSync(out.__file).size, 'Content-Disposition': `attachment; filename="${out.name}"`, 'Cache-Control': 'no-store' });
+        return fs.createReadStream(out.__file).on('error', () => res.destroy()).pipe(res);
       }
       if (r.method === 'GET' && (SERVICES.includes(svc) || svc === 'docker') && u.pathname === `/api/${svc}`) noteService(svc);
       send(res, 200, out ?? { ok: true });

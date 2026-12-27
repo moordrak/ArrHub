@@ -181,7 +181,19 @@ The **Docker** tab shows every container on your Docker host – grouped by comp
 
 **Updating** works like Watchtower, but only when you click: the Docker host pulls the new image, then ArrHub recreates the container with exactly the same settings (environment, volumes, networks and aliases, ports, labels, restart policy). If the new container does not keep running (or reports itself unhealthy), the old one is put back automatically. Containers that share another container's network (e.g. qBittorrent behind a VPN container with `network_mode: service:vpn`) are recreated along with it. Images pinned to a digest are left alone. The update check is done by the Docker host, so ArrHub itself still does not go to the internet in offline mode.
 
-**Deleting.** The 🗑 button removes a container after a confirmation that says what happens: a running one is stopped first, and you are warned when it belongs to a compose stack (the next deploy creates it again) or when other containers use its network. The image, named volumes and folders on the host are always kept; anonymous volumes are deleted only if you tick the box (with a socket proxy this may need `VOLUMES=1`). ArrHub cannot delete its own container.
+**Deleting.** The 🗑 button removes a container together with what only it uses – its image, volumes, networks and its settings folder on the Docker host (the one mounted at `/config`, `/app/config` or similar). The confirmation lists all of it, ticked; untick what you want to keep.
+
+- **A backup is made first**, always. If it fails, nothing is deleted.
+- **What stays:** everything another container uses (also a stopped one), all other folders on the host (movies, series, downloads), a settings folder with another mounted folder inside, and an image that cannot be downloaded again. But whatever an app keeps *inside* its settings folder goes with it (and into the backup).
+- A running container is stopped first. You are warned when it belongs to a compose stack (the next deploy creates it again) or when others use its network. ArrHub cannot delete its own container.
+
+**Backup and restore.** The box button next to a container makes a backup: how the container was made (image, ports, variables, networks, volumes) plus the data of its volumes and settings folder. The container is stopped for a moment meanwhile. **Backups** (button above the list) lists them all, with downloads, **Restore** and *Delete*.
+
+- **Restore** creates the complete container again: it downloads the image if needed (the current version of that tag), creates missing networks and volumes, and puts the data back with the same owners and permissions. If the container still exists it is replaced, and its current data is saved in a new backup first. If something goes wrong on the way, the previous state is put back.
+- **Not in the backup:** media and other folders on the host, and volumes that other containers use too.
+- Backups are in `backups/` next to ArrHub's `config.json` (in Docker: `/app/data/backups`), readable only by ArrHub's user. They contain your apps' API keys and passwords. ArrHub never deletes them by itself.
+- With a socket proxy this needs `ALLOW_ARCHIVE=1` and, for volumes, `VOLUMES=1` (containers started with `--rm` also `ALLOW_PAUSE=1` and `ALLOW_UNPAUSE=1`).
+- Folders are emptied and filled by a short-lived container without network, made from the app's own image (or `busybox` when that has no shell).
 
 **Setup (recommended): a socket proxy on the Docker host.** It gives ArrHub only the parts of the Docker API it needs instead of the full socket. Add it to the compose file on your Docker VM:
 
@@ -201,6 +213,7 @@ services:
       - ALLOW_STOP=1
       - ALLOW_RESTARTS=1
       - ALLOW_LOGS=1
+      - ALLOW_ARCHIVE=1   # backup, restore and deleting with a backup
       - VOLUMES=1         # compose stacks with named volumes
       - EXEC=1            # only for the terminal – remove if you don't want it
     volumes:

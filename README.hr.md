@@ -181,7 +181,19 @@ Tab **Docker** prikazuje sve kontejnere na tvom Docker hostu – grupirane po co
 
 **Ažuriranje** radi kao Watchtower, ali samo kad ti klikneš: Docker host preuzme novi image, a ArrHub ponovno stvori kontejner s potpuno istim postavkama (varijable okoline, volumeni, mreže i aliasi, portovi, oznake, politika ponovnog pokretanja). Ako novi kontejner ne nastavi raditi (ili javlja da nije zdrav), stari se automatski vraća. Kontejneri koji dijele mrežu drugog kontejnera (npr. qBittorrent iza VPN kontejnera s `network_mode: service:vpn`) ponovno se stvaraju zajedno s njim. Image-i vezani na digest ostaju netaknuti. Provjeru novih verzija radi Docker host, pa ArrHub ni tada ne izlazi na internet u načinu bez interneta.
 
-**Brisanje.** Gumb 🗑 uklanja kontejner nakon potvrde u kojoj piše što će se dogoditi: kontejner koji radi prvo se zaustavlja, a ArrHub upozori ako pripada compose stacku (sljedeća primjena ga ponovno stvara) ili ako drugi kontejneri koriste njegovu mrežu. Image, imenovani volumeni i mape na hostu uvijek ostaju; anonimni volumeni brišu se samo ako to označiš (uz socket proxy za to može trebati `VOLUMES=1`). ArrHub ne može obrisati vlastiti kontejner.
+**Brisanje.** Gumb 🗑 uklanja kontejner zajedno s onim što koristi samo on – njegov image, volumene, mreže i mapu s postavkama na Docker hostu (onu spojenu na `/config`, `/app/config` i slično). U potvrdi je sve to popisano i označeno; makni kvačicu s onoga što želiš zadržati.
+
+- **Prvo se uvijek radi backup.** Ako ne uspije, ništa se ne briše.
+- **Što ostaje:** sve što koristi i neki drugi kontejner (i zaustavljen), sve ostale mape na hostu (filmovi, serije, preuzimanja), mapa s postavkama u kojoj je spojena neka druga mapa te image koji se ne može ponovno preuzeti. No ono što aplikacija drži *unutar* svoje mape s postavkama briše se s njom (i ulazi u backup).
+- Kontejner koji radi prvo se zaustavlja. ArrHub upozori ako pripada compose stacku (sljedeća primjena ga ponovno stvara) ili ako drugi koriste njegovu mrežu. ArrHub ne može obrisati vlastiti kontejner.
+
+**Backup i vraćanje.** Gumb s kutijom pokraj kontejnera radi backup: kako je kontejner napravljen (image, portovi, varijable, mreže, volumeni) i podatke iz njegovih volumena i mape s postavkama. Kontejner se pritom nakratko zaustavi. **Backupi** (gumb iznad popisa) prikazuje ih sve, s preuzimanjem, gumbom **Vrati** i *Obriši*.
+
+- **Vrati** ponovno stvara cijeli kontejner: po potrebi preuzme image (trenutnu verziju te oznake), stvori mreže i volumene kojih nema i vrati podatke s istim vlasnicima i dozvolama. Ako kontejner još postoji, zamijeni ga, a njegove trenutne podatke prvo spremi u novi backup. Ako putem nešto pođe po zlu, vraća se prethodno stanje.
+- **Nije u backupu:** mediji i ostale mape na hostu te volumeni koje koriste i drugi kontejneri.
+- Backupi su u `backups/` pored ArrHubovog `config.json` (u Dockeru: `/app/data/backups`) i čita ih samo ArrHubov korisnik. U njima su API ključevi i lozinke aplikacija. ArrHub ih sam nikad ne briše.
+- Uz socket proxy treba `ALLOW_ARCHIVE=1`, a za volumene i `VOLUMES=1` (za kontejnere pokrenute s `--rm` još `ALLOW_PAUSE=1` i `ALLOW_UNPAUSE=1`).
+- Mape prazni i puni kratkotrajni kontejner bez mreže, napravljen od image-a same aplikacije (ili `busybox` ako u njemu nema ljuske).
 
 **Postavljanje (preporuka): socket proxy na Docker hostu.** ArrHubu daje samo one dijelove Docker API-ja koji mu trebaju, umjesto cijelog socketa. Dodaj ga u compose datoteku na Docker VM-u:
 
@@ -201,6 +213,7 @@ services:
       - ALLOW_STOP=1
       - ALLOW_RESTARTS=1
       - ALLOW_LOGS=1
+      - ALLOW_ARCHIVE=1   # backup, vraćanje i brisanje uz backup
       - VOLUMES=1         # compose stackovi s imenovanim volumenima
       - EXEC=1            # samo za terminal – makni ako ga ne želiš
     volumes:
