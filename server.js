@@ -15,7 +15,7 @@ const { arr, qb, nzb, seerr, prowlarr, makeProwlarr, bazarr, makeBazarr, PAGE_SI
 const { libraryMedia, serviceIcon, cover } = require('./lib/media');
 const { serviceLogs, noteService } = require('./lib/logs');
 const { serviceLinks, about, friendlyError } = require('./lib/about');
-const { saveSettings, testService, addDockerAgent } = require('./lib/settings');
+const { saveSettings, testService, addDockerAgent, removeDockerServer } = require('./lib/settings');
 const dockerHosts = require('./lib/docker/hosts');
 const { dockerOn, sshKeygen, sshPublic, dockerErr } = require('./lib/docker/api');
 const { dockerTest, dockerSummary, dockerContainers, dockerInfo, dkState, checkUpdates, startUpdate, dockerAction, dockerLogs, jobs } = require('./lib/docker/containers');
@@ -74,6 +74,7 @@ const routes = {
     return { hosts: d.hosts.map(({ logError, ...h }) => h) };
   },
   'POST /api/settings/docker-agent': (q, b) => addDockerAgent(b),
+  'POST /api/settings/docker-remove': (q, b) => removeDockerServer(String(b.id || '')),
   'POST /api/settings/docker-sshkey': () => sshKeygen(),
   'GET /api/settings/docker-sshpub': () => sshPublic(),
   'GET /api/docker/containers': async q => ({ containers: await dockerContainers(q.get('stats') === '1'), info: await dockerInfo().catch(() => null), checkedAt: dkState().checkedAt || null, checking: dkState().checking }),
