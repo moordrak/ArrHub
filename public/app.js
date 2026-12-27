@@ -673,6 +673,7 @@ const DK_ICONS = {
   restart: svgI('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>'),
   stop: svgI('<rect x="6" y="6" width="12" height="12" rx="2"/>'),
   start: svgI('<path d="M7 5v14l12-7z"/>'),
+  del: svgI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   update: svgI('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/>'),
 };
 const dk = { list: [], info: null, filter: 'all', q: '', checkedAt: null, checking: false, err: null, busy: false, jobs: {}, queue: [] };
@@ -752,6 +753,7 @@ function dkRow(c) {
     c.update.state !== 'pinned' && !c.self ? (c.update.state === 'available'
       ? `<button class="btn ib upd" data-dk="update" title="${esc(t('dk.update'))}"${dis}>${DK_ICONS.update}${t('dk.update')}</button>`
       : ib('update', 'update', t('dk.update'), dis)) : '',
+    c.self ? '' : ib('del', 'del', t('dk.del'), dis),
   ].join('');
   return `<div class="card dkrow" data-id="${esc(c.id)}" data-name="${esc(c.name)}">
     <div><div class="nm"><span class="sdot ${esc(c.state)}" title="${esc(c.state)}"></span><b title="${esc(c.name)}">${esc(c.name)}</b>
@@ -805,6 +807,7 @@ $('#dkList').addEventListener('click', async e => {
   if (a === 'webmore') return dkWebMenu(c, b);
   if (a === 'logs') return dkOpenLogs(c);
   if (a === 'term') return openTerm(c);
+  if (a === 'del') return dkDelOpen(c);
   if (a === 'update') { if (confirm(t('dk.confirmUpdate', { name: c.name }))) dkUpdate(c); return; }
   if ((a === 'stop' || a === 'restart') && !confirm(t('dk.confirm.' + a, { name: c.name }))) return;
   b.disabled = true;
@@ -812,6 +815,42 @@ $('#dkList').addEventListener('click', async e => {
   catch (err) { toast(t('c.error', { msg: err.message })); }
   loadDocker();
 });
+// ---- delete a container: says what goes and what stays before anything happens ----
+const dkDel = { c: null, busy: false };
+function dkDelOpen(c) {
+  dkDel.c = c;
+  const netUsers = dk.list.filter(x => x.networkMode === 'container:' + c.id || x.networkMode === 'container:' + c.name).map(x => x.name);
+  const notes = [
+    c.state === 'running' ? t('dk.del.running') : '',
+    c.project ? t('dk.del.stack', { name: c.project }) : '',
+    netUsers.length ? t('dk.del.net', { names: netUsers.join(', ') }) : '',
+    /socket-proxy/i.test(`${c.name} ${c.image}`) ? t('dk.del.proxy') : '',
+  ].filter(Boolean);
+  $('#dkDelTitle').textContent = t('dk.del.title', { name: c.name });
+  $('#dkDelImg').textContent = c.image;
+  $('#dkDelNotes').innerHTML = notes.map(n => `<li>${esc(n)}</li>`).join('');
+  $('#dkDelVol').checked = false; $('#dkDelVolBox').classList.toggle('hidden', !c.anonVolumes);
+  $('#dkDelVolT').textContent = t('dk.del.vol', { n: c.anonVolumes || 0 });
+  $('#dkDelErr').textContent = '';
+  dkDelBusy(false);
+  $('#dkDelModal').classList.remove('hidden'); $('#dkDelNo').focus();
+}
+function dkDelBusy(on) { dkDel.busy = on; $('#dkDelYes').disabled = $('#dkDelNo').disabled = $('#dkDelVol').disabled = on; $('#dkDelYes').textContent = t(on ? 'dk.del.busy' : 'dk.del'); }
+function dkDelClose() { if (dkDel.busy) return; $('#dkDelModal').classList.add('hidden'); dkDel.c = null; }
+$('#dkDelNo').onclick = dkDelClose;
+$('#dkDelModal').onclick = e => { if (e.target.id === 'dkDelModal') dkDelClose(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && dkDel.c) dkDelClose(); });
+$('#dkDelYes').onclick = async () => {
+  const c = dkDel.c; if (!c || dkDel.busy) return;
+  dkDelBusy(true); $('#dkDelErr').textContent = '';
+  try {
+    const r = await api(`docker/containers/${encodeURIComponent(c.id)}/remove`, { volumes: $('#dkDelVol').checked });
+    dkDelBusy(false); dkDelClose();
+    delete dk.jobs[c.name]; dk.list = dk.list.filter(x => x.id !== c.id); renderDocker();
+    toast(`${c.name}: ${t('dk.done.remove')}${r.volumesKept?.length ? ' · ' + t('dk.del.volKept', { n: r.volumesKept.length }) : ''}`);
+  } catch (e) { dkDelBusy(false); $('#dkDelErr').textContent = t('c.error', { msg: e.message }); }
+  loadDocker();
+};
 $('#dkFilter').onclick = e => { const b = e.target.closest('button'); if (!b) return; dk.filter = b.dataset.f; [...$('#dkFilter').children].forEach(x => x.classList.toggle('on', x === b)); renderDocker(); };
 $('#dkSearch').oninput = e => { dk.q = e.target.value.trim(); renderDocker(); };
 $('#dkCheck').onclick = async () => { try { await api('docker/check', {}); dk.checking = true; renderDocker(); setTimeout(loadDocker, 2500); setTimeout(loadDocker, 8000); } catch (e) { toast(t('c.error', { msg: e.message })); } };

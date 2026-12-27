@@ -218,7 +218,7 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .dkchip b{font-family:var(--mono);font-size:13px}
 .dkgrp{margin-top:16px}
 .dkgrp>h3{margin:0 0 8px 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
-.dkrow{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(130px,1fr) 170px 330px;gap:14px 24px;align-items:center;padding:12px 16px;margin-bottom:8px}
+.dkrow{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(130px,1fr) 170px 372px;gap:14px 24px;align-items:center;padding:12px 16px;margin-bottom:8px}
 .dkrow>div{min-width:0}
 .dkrow .nm{display:flex;align-items:center;gap:10px;min-width:0}
 .dkrow .nm b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -248,6 +248,13 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .ovb.term{background:#0b0d10;padding:8px 6px 6px 10px}
 .ovb.term>.xterm{position:absolute;inset:8px 6px 6px 10px}
 .dkrow .acts .btn.upd{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));color:var(--accent-text,var(--accent))}
+.dkrow .acts .btn[data-dk=del]:hover:not(:disabled){border-color:var(--err);color:var(--err)}
+#dkDelModal .ovw{width:min(480px,100%);height:auto;max-height:100%;overflow:auto;padding:20px;gap:12px;font-size:13.5px;line-height:1.5}
+#dkDelModal b{font-size:16px;overflow-wrap:anywhere}#dkDelModal p{margin:0}#dkDelImg{font:12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+#dkDelNotes{margin:0;padding-left:18px;color:var(--warn);display:grid;gap:6px;overflow-wrap:anywhere}#dkDelNotes:empty,#dkDelErr:empty{display:none}
+#dkDelVolBox{display:flex;gap:8px;align-items:flex-start;cursor:pointer}#dkDelVolBox.hidden{display:none}#dkDelVolBox input{margin-top:4px}
+#dkDelErr{color:var(--err);overflow-wrap:anywhere}.dkdelb{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#dkDelYes{background:var(--err);border-color:var(--err);color:#fff;font-weight:600}
 .dkrow .job{grid-column:1/-1;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .dkrow .job .bar{flex:1;min-width:120px;height:5px}
 .dkrow .job.err{color:var(--err)}
@@ -310,7 +317,7 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .logrow.lv-stderr .lm{color:color-mix(in srgb,var(--err) 80%,var(--text))}
 @media(max-width:700px){.ovl{padding:6px}.ovw{padding:8px}}
 /* sized by the list's own width (the menu and glass frame take part of the window), so the action buttons never spill out of the row */
-@container(max-width:1000px){.dkrow{grid-template-columns:1fr 1fr}.dkrow .acts{grid-column:1/-1;justify-content:flex-start}}
+@container(max-width:1040px){.dkrow{grid-template-columns:1fr 1fr}.dkrow .acts{grid-column:1/-1;justify-content:flex-start}}
 @container(max-width:520px){.dkrow{grid-template-columns:1fr}}
 .pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px}
 .pager .sp{flex:1}
@@ -601,7 +608,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
         <button class="btn tool" type="button" id="dkStacks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/><path d="m17 16 3 3-3 3"/></svg><span data-i18n="st.btn">Compose stacks</span></button>
         <button class="btn tool" type="button" id="dkImages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span data-i18n="im.btn">Images</span></button>
       </div>
-      <div class="notice warn hidden" id="dkAuthWarn" data-i18n="dk.authWarn" style="margin-top:12px">ArrHub login is off – anyone on your network can stop or update your containers. Set a username and password in Settings.</div>
+      <div class="notice warn hidden" id="dkAuthWarn" data-i18n="dk.authWarn" style="margin-top:12px">ArrHub login is off – anyone on your network can stop, update or delete your containers. Set a username and password in Settings.</div>
     </div>
     <div id="dkList"></div>
   </section>
@@ -990,6 +997,16 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
       <button class="btn p" type="button" id="imDelAll" disabled></button>
     </div>
     <div class="imlist" id="imList"></div>
+  </div>
+</div>
+<div id="dkDelModal" class="ovl hidden" role="alertdialog" aria-modal="true" aria-labelledby="dkDelTitle">
+  <div class="ovw glass">
+    <div><b id="dkDelTitle"></b><div id="dkDelImg"></div></div>
+    <p data-i18n="dk.del.text">The container is removed for good. Its image, named volumes and folders on the host (such as /config) are kept.</p>
+    <ul id="dkDelNotes"></ul>
+    <label id="dkDelVolBox"><input type="checkbox" id="dkDelVol"> <span id="dkDelVolT"></span></label>
+    <div id="dkDelErr" role="alert"></div>
+    <div class="dkdelb"><button class="btn" type="button" id="dkDelNo" data-i18n="dk.del.no">Cancel</button><button class="btn" type="button" id="dkDelYes"></button></div>
   </div>
 </div>
 <div id="dkWebMenu" class="hidden" role="menu"></div>
