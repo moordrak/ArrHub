@@ -4,6 +4,8 @@ name: Docker image & release
 # - when the version in package.json has no git tag yet, the push to main becomes a release:
 #   images `X.Y.Z`, `X.Y`, `X` and `latest` are pushed, the tag `vX.Y.Z` is created and a GitHub release
 #   is published with the notes from .github/releases/vX.Y.Z.md (or auto-generated notes)
+# - after a release only the newest 5 versions stay: older GitHub releases and their images are deleted, git tags stay
+#   (a pull request only lists what would be deleted)
 # - pushing a `v*` tag by hand does the same for that tag
 
 on:
@@ -55,6 +57,7 @@ jobs:
 
       - name: Syntax check
         run: |
+          node --check .github/scripts/prune-releases.js
           node --check server.js && node --check compose.js && node --check agent.js && node --check healthcheck.js
           for f in lib/*.js lib/docker/*.js; do node --check "$f"; done
           node -e "for (const f of ['settings', 'logs', 'docker/stacks', 'docker/terminal']) require('./lib/' + f)"   # loads every module
@@ -116,3 +119,17 @@ jobs:
           args=(--title "ArrHub ${TAG#v}" --target "$GITHUB_SHA" --latest)
           if [ -f "$notes" ]; then args+=(--notes-file "$notes"); else args+=(--generate-notes); fi
           gh release create "$TAG" "${args[@]}"
+
+  prune:
+    needs: [version, release]
+    if: ${{ !cancelled() && (needs.release.result == 'success' || github.event_name == 'pull_request') }}
+    runs-on: ubuntu-latest
+    concurrency: prune-releases
+    steps:
+      - uses: actions/checkout@v4
+      - name: Keep the newest 5 versions
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KEEP: 5
+          CURRENT: ${{ needs.release.result == 'success' && needs.version.outputs.version || '' }}
+        run: node .github/scripts/prune-releases.js ${{ github.event_name == 'pull_request' && '--dry-run' || '' }}
