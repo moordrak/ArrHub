@@ -705,10 +705,26 @@ function dkSelect(id) {
 }
 function dkHostBar() {
   const bar = $('#dkHosts'), list = dkHosts();
+  const dot = id => { const s = state.data.docker?.hosts?.find(x => x.id === id); return !s ? 'var(--muted)' : s.error ? 'var(--err)' : 'var(--ok)'; };
+  $('#dkDrop').classList.toggle('hidden', !dk.host);
   bar.classList.toggle('hidden', list.length < 2);
-  bar.innerHTML = list.map(h => `<button type="button" data-h="${esc(h.id)}" class="${h.id === dk.host ? 'on' : ''}"><span class="dot" style="background:${state.data.docker?.hosts?.find(x => x.id === h.id)?.error ? 'var(--err)' : 'var(--ok)'}"></span>${esc(h.name)}</button>`).join('');
+  bar.innerHTML = list.map(h => `<button type="button" data-h="${esc(h.id)}" class="${h.id === dk.host ? 'on' : ''}"><span class="dot" style="background:${dot(h.id)}"></span>${esc(h.name)}</button>`).join('');
 }
 $('#dkHosts').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { dkSelect(b.dataset.h); loadDocker(); } };
+// forget the chosen server; nothing on the server itself is touched
+$('#dkDrop').onclick = async e => {
+  const h = dkHosts().find(x => x.id === dk.host); if (!h || !confirm(t('ag.confirmDrop', { name: h.name }))) return;
+  const b = e.currentTarget; b.disabled = true;
+  try {
+    await api('settings/docker-remove', { id: h.id });
+    delete dk.byHost[h.id]; delete state.data.docker;
+    await applyConfig();
+    toast(t('ag.dropped', { name: h.name }));
+    if (state.cfg.docker) loadDocker(); else show('overview');
+    refresh();
+  } catch (err) { toast(t('c.error', { msg: err.message })); }
+  finally { b.disabled = false; }
+};
 async function loadDocker() {
   if (dk.busy) return;
   dk.busy = true;
