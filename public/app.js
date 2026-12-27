@@ -29,7 +29,9 @@ const ep = e => `S${String(e.seasonNumber).padStart(2, '0')}E${String(e.episodeN
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(el._h); el._h = setTimeout(() => el.classList.remove('show'), 2600); }
 window.toast = toast;
 
-async function api(path, body) {
+// Docker calls go to the server chosen on the Docker page, or to `host`
+async function api(path, body, host) {
+  if (path.startsWith('docker/') && (host || dk.host)) path += `${path.includes('?') ? '&' : '?'}host=${encodeURIComponent(host || dk.host)}`;
   const headers = { 'X-Lang': I18N.lang };
   if (body) headers['Content-Type'] = 'application/json';
   const r = await fetch('/api/' + path, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
@@ -205,12 +207,23 @@ function renderCards() {
     ${row(t('bz.throttled'), d.throttled.length ? `<span class="tag warn" title="${esc(d.throttled.map(p => `${p.name}: ${p.status}${p.retry ? ' → ' + p.retry : ''}`).join('\n'))}">${d.throttled.length}</span>` : 0)}
     ${health(d.health)}
     <div class="link"><button class="btn" onclick="bzSearch(this)">${t('bz.search')}</button></div>`));
-  if (state.cfg.docker) out.push(svcCard('docker', d => `<div class="big">${d.running}<span class="muted" style="font-size:.55em"> / ${d.total}</span></div><div class="sub">${t('dk.runningOf')}</div>
-    ${row(t('dk.stoppedN'), d.stopped ? `<span class="tag err">${d.stopped}</span>` : 0)}${row(t('dk.unhealthyN'), d.unhealthy ? `<span class="tag err">${d.unhealthy}</span>` : 0)}
-    ${row(t('dk.updatesN'), d.updates ? `<span class="tag warn">${d.updates}</span>` : 0)}
-    <div class="link"><button class="btn" onclick="show('docker')">${t('dk.open')}</button></div>`));
+  if (state.cfg.docker) out.push(...dockerCards());
   $('#svcCards').innerHTML = out.join('');
 }
+// one card per Docker server
+function dockerCards() {
+  const body = d => `<div class="big">${d.running}<span class="muted" style="font-size:.55em"> / ${d.total}</span></div><div class="sub">${t('dk.runningOf')}</div>
+    ${row(t('dk.stoppedN'), d.stopped ? `<span class="tag err">${d.stopped}</span>` : 0)}${row(t('dk.unhealthyN'), d.unhealthy ? `<span class="tag err">${d.unhealthy}</span>` : 0)}
+    ${row(t('dk.updatesN'), d.updates ? `<span class="tag warn">${d.updates}</span>` : 0)}
+    <div class="link"><button class="btn" data-dkopen="${esc(d.id)}">${t('dk.open')}</button></div>`;
+  const list = state.data.docker?.hosts;
+  if (!list) return [svcCard('docker', body)];
+  return list.map(h => `<div class="card svc" data-icon="docker" style="--c:var(--docker)">
+    <h2><span class="dot" style="background:${h.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(h.name)}">${esc(list.length > 1 ? h.name : 'Docker')}</span><span class="sp"></span><span class="muted mono" style="text-transform:none;letter-spacing:0">${esc(h.version || '')}</span>${svcLink('docker')}</h2>
+    ${h.error ? `<div class="error">${esc(h.error)}</div>` : body(h)}
+  </div>`);
+}
+$('#svcCards').addEventListener('click', e => { const b = e.target.closest('[data-dkopen]'); if (b) { dkSelect(b.dataset.dkopen); show('docker'); } });
 
 function renderOverview() {
   const items = [];
@@ -677,16 +690,37 @@ const DK_ICONS = {
   del: svgI('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
   update: svgI('<path d="M12 16V4M7 9l5-5 5 5"/><path d="M5 20h14"/>'),
 };
-const dk = { list: [], info: null, filter: 'all', q: '', checkedAt: null, checking: false, err: null, busy: false, jobs: {}, queue: [] };
+// host = the chosen server; jobs and the update queue are kept per server
+const dk = { host: '', byHost: {}, list: [], info: null, filter: 'all', q: '', checkedAt: null, checking: false, err: null, busy: false,
+  of(id) { return (this.byHost[id] ||= { jobs: {}, queue: [] }); }, get jobs() { return this.of(this.host).jobs; }, get queue() { return this.of(this.host).queue; } };
+const dkHosts = () => state.cfg.dockerHosts || [];
+function dkSelect(id) {
+  if (!dkHosts().some(h => h.id === id)) id = dkHosts()[0]?.id || '';
+  if (id === dk.host) return;
+  Object.assign(dk, { host: id, list: [], info: null, checkedAt: null, checking: false, err: null, busy: false });
+  try { localStorage.setItem('arrhub-docker-host', id); } catch {}
+  $('#dkList').innerHTML = id ? `<div class="empty">${t('c.loading')}</div>` : ''; $('#dkChips').innerHTML = ''; $('#dkHost').textContent = '';
+  st.cur = null; $('#stYml').value = '';                  // the compose editor belongs to a server too
+  dkHostBar();
+}
+function dkHostBar() {
+  const bar = $('#dkHosts'), list = dkHosts();
+  bar.classList.toggle('hidden', list.length < 2);
+  bar.innerHTML = list.map(h => `<button type="button" data-h="${esc(h.id)}" class="${h.id === dk.host ? 'on' : ''}"><span class="dot" style="background:${state.data.docker?.hosts?.find(x => x.id === h.id)?.error ? 'var(--err)' : 'var(--ok)'}"></span>${esc(h.name)}</button>`).join('');
+}
+$('#dkHosts').onclick = e => { const b = e.target.closest('[data-h]'); if (b) { dkSelect(b.dataset.h); loadDocker(); } };
 async function loadDocker() {
   if (dk.busy) return;
   dk.busy = true;
+  const host = dk.host;
   try {
     const d = await api('docker/containers?stats=1');
+    if (host !== dk.host) return;                         // another server was chosen meanwhile
+    for (const c of d.containers) c.host = host;
     dk.list = d.containers; dk.info = d.info; dk.checkedAt = d.checkedAt; dk.checking = d.checking; dk.err = null;
     for (const c of dk.list) if (c.job && !dk.jobs[c.name]) dk.jobs[c.name] = c.job;   // jobs started elsewhere / before a reload
-  } catch (e) { dk.err = e.message; }
-  finally { dk.busy = false; }
+  } catch (e) { if (host !== dk.host) return; dk.err = e.message; }
+  finally { if (host === dk.host) dk.busy = false; }
   renderDocker();
 }
 const dkUptime = c => c.status || '';
@@ -751,7 +785,7 @@ function dkRow(c) {
     ib('logs', 'logs', t('dk.logs')),
     run ? ib('restart', 'restart', t('dk.restart'), dis) : '',
     run ? ib('stop', 'stop', t('dk.stop'), dis || (c.self ? ' disabled' : '')) : ib('start', 'start', t('dk.start'), dis),
-    c.update.state !== 'pinned' && !c.self ? (c.update.state === 'available'
+    c.update.state !== 'pinned' && (!c.self || c.agent) ? (c.update.state === 'available'
       ? `<button class="btn ib upd" data-dk="update" title="${esc(t('dk.update'))}"${dis}>${DK_ICONS.update}${t('dk.update')}</button>`
       : ib('update', 'update', t('dk.update'), dis)) : '',
     c.self ? '' : ib('backup', 'backup', t('bk.make'), dis),
@@ -759,7 +793,7 @@ function dkRow(c) {
   ].join('');
   return `<div class="card dkrow" data-id="${esc(c.id)}" data-name="${esc(c.name)}">
     <div><div class="nm"><span class="sdot ${esc(c.state)}" title="${esc(c.state)}"></span><b title="${esc(c.name)}">${esc(c.name)}</b>
-      ${c.health ? `<span class="tag ${c.health === 'healthy' ? 'ok' : c.health === 'unhealthy' ? 'err' : 'warn'}">${esc(t('dk.h.' + c.health))}</span>` : ''}${c.self ? `<span class="tag">ArrHub</span>` : ''}</div>
+      ${c.health ? `<span class="tag ${c.health === 'healthy' ? 'ok' : c.health === 'unhealthy' ? 'err' : 'warn'}">${esc(t('dk.h.' + c.health))}</span>` : ''}${c.self ? `<span class="tag">${c.agent ? t('ag.tag') : 'ArrHub'}</span>` : ''}</div>
       <div class="img" title="${esc(c.image)}">${esc(c.image)}</div></div>
     <div><div class="st">${esc(dkUptime(c))}</div><div class="m" style="margin-top:5px;display:flex;gap:6px;flex-wrap:wrap">${dkUpdBadge(c)}${c.ports.slice(0, 3).map(p => `<span class="tag mono">${esc(p)}</span>`).join('')}${/^container:/.test(c.networkMode) ? `<span class="tag" title="${esc(c.networkMode)}">${t('dk.sharedNet')}</span>` : ''}</div></div>
     <div class="meter"><span><b>CPU</b>${cpu}</span><div class="bar"><i style="width:${Math.min(100, st?.cpu || 0)}%"></i></div>
@@ -770,13 +804,14 @@ function dkRow(c) {
 }
 function renderDocker() {
   if (state.view !== 'docker') return;
+  dkHostBar();
   $('#dkAuthWarn').classList.toggle('hidden', !!state.cfg.auth);
   if (dk.err) { $('#dkList').innerHTML = `<div class="card" style="margin-top:16px"><div class="error">${esc(dk.err)}</div></div>`; return; }
-  const L = dk.list, upd = L.filter(c => c.update.state === 'available' && !c.self);
+  const L = dk.list, upd = L.filter(c => c.update.state === 'available' && !c.self), agentUpd = L.some(c => c.agent && c.update.state === 'available');
   $('#dkHost').textContent = dk.info ? `${dk.info.name} · Docker ${dk.info.version}` : '';
   $('#dkChips').innerHTML = [
     [t('dk.f.running'), L.filter(c => c.state === 'running').length, 'var(--ok)'], [t('dk.f.stopped'), L.filter(c => c.state !== 'running').length, 'var(--err)'],
-    [t('dk.unhealthyN'), L.filter(c => c.health === 'unhealthy').length, 'var(--warn)'], [t('dk.f.updates'), upd.length, 'var(--accent)'],
+    [t('dk.unhealthyN'), L.filter(c => c.health === 'unhealthy').length, 'var(--warn)'], [t('dk.f.updates'), upd.length + agentUpd, 'var(--accent)'],
   ].map(([l, n, col]) => `<span class="dkchip"><span class="dot" style="background:${col}"></span>${esc(l)} <b>${n}</b></span>`).join('');
   $('#dkChecked').textContent = dk.checking ? t('dk.checking') : dk.checkedAt ? t('dk.checkedAgo', { ago: ago(dk.checkedAt) }) : '';
   const ua = $('#dkUpdAll'); ua.classList.toggle('hidden', !upd.length); ua.textContent = t('dk.updateAll', { n: upd.length }); ua.disabled = dk.queue.length > 0;
@@ -790,13 +825,14 @@ function renderDocker() {
   open.forEach(n => document.querySelector(`.dkrow[data-name="${CSS.escape(n)}"] details`)?.setAttribute('open', ''));
 }
 async function dkUpdate(c) {
+  const { jobs } = dk.of(c.host);
   try {
-    const j = await api(`docker/containers/${encodeURIComponent(c.id)}/update`, {});
-    dk.jobs[c.name] = j; renderDocker();
+    const j = await api(`docker/containers/${encodeURIComponent(c.id)}/update`, {}, c.host);
+    jobs[c.name] = j; renderDocker();
     while (true) {
       await new Promise(r => setTimeout(r, 1200));
       const s = await api('docker/jobs/' + j.id);
-      dk.jobs[c.name] = s; renderDocker();
+      jobs[c.name] = s; renderDocker();
       if (s.state !== 'running') { toast(s.state === 'done' ? `${c.name}: ${s.result === 'current' ? t('dk.alreadyCurrent') : t('dk.updated')}` : `${c.name}: ${s.error}`); break; }
     }
   } catch (e) { toast(t('c.error', { msg: e.message })); }
@@ -811,7 +847,7 @@ $('#dkList').addEventListener('click', async e => {
   if (a === 'term') return openTerm(c);
   if (a === 'del') return dkDelOpen(c);
   if (a === 'backup') return bkMake(c);
-  if (a === 'update') { if (confirm(t('dk.confirmUpdate', { name: c.name }))) dkUpdate(c); return; }
+  if (a === 'update') { if (confirm(t(c.agent ? 'ag.confirmUpdate' : 'dk.confirmUpdate', { name: c.name }))) dkUpdate(c); return; }
   if ((a === 'stop' || a === 'restart') && !confirm(t('dk.confirm.' + a, { name: c.name }))) return;
   b.disabled = true;
   try { await api(`docker/containers/${encodeURIComponent(c.id)}/${a}`, {}); toast(`${c.name}: ${t('dk.done.' + a)}`); }
@@ -829,13 +865,14 @@ const bk = { list: [], busy: false };
 const bkDate = b => new Date(b.createdAt).toLocaleString(I18N.locale, { dateStyle: 'medium', timeStyle: 'short' });
 const bkFiles = b => b.files.length ? b.files.map(f => `<div class="kp"><a href="/api/docker/backups/${encodeURIComponent(b.id)}/${encodeURIComponent(f.file)}" download title="${esc(f.name)}">${esc(f.path)}</a> <span class="muted">${size(f.size)}</span></div>`).join('') : `<div class="kp muted">${t('bk.noData')}</div>`;
 async function bkMake(c) {
+  const { jobs } = dk.of(c.host);
   if (!confirm(t('bk.confirm', { name: c.name }))) return;
   const row = () => document.querySelector(`.dkrow[data-name="${CSS.escape(c.name)}"]`);
   try {
-    const r = await dkWait(await api(`docker/containers/${encodeURIComponent(c.id)}/backup`, {}), j => { dk.jobs[c.name] = j; if (row()) renderDocker(); });
-    delete dk.jobs[c.name];
+    const r = await dkWait(await api(`docker/containers/${encodeURIComponent(c.id)}/backup`, {}), j => { jobs[c.name] = j; if (row()) renderDocker(); });
+    delete jobs[c.name];
     toast((r.startError ? t('bk.notStarted', { name: c.name, msg: r.startError }) : t('bk.done', { name: c.name })) + (r.skipped.length ? ' · ' + t('bk.skipped', { names: r.skipped.join(', ') }) : ''));
-  } catch (e) { delete dk.jobs[c.name]; alert(t('c.error', { msg: e.message })); }
+  } catch (e) { delete jobs[c.name]; alert(t('c.error', { msg: e.message })); }
   renderDocker(); loadDocker();
 }
 async function bkLoad() {
@@ -847,7 +884,7 @@ function bkRender() {
   const dis = bk.busy ? ' disabled' : '';
   $('#bkList').innerHTML = !bk.list.length ? `<div class="empty" style="padding:30px">${t('bk.none')}</div>`
     : `<table><tr><th>${t('bk.c.name')}</th><th>${t('bk.c.when')}</th><th>${t('bk.c.files')}</th><th></th></tr>` + bk.list.map(b => `<tr data-bk="${esc(b.id)}">
-      <td><b>${esc(b.name)}</b><div class="muted mono">${esc(b.image)}</div></td><td>${esc(bkDate(b))}<div><span class="tag">${esc(t('bk.r.' + b.reason))}</span></div></td>
+      <td><b>${esc(b.name)}</b><div class="muted mono">${esc(b.image)}</div></td><td>${esc(bkDate(b))}<div><span class="tag">${esc(t('bk.r.' + b.reason))}</span>${b.host ? ` <span class="tag warn" title="${esc(t('bk.oldHost'))}">${esc(b.host)}</span>` : ''}</div></td>
       <td>${bkFiles(b)}</td><td class="r"><button class="btn p" type="button" data-bka="restore"${dis}>${t('bk.restore')}</button> <button class="btn d" type="button" data-bka="delete"${dis}>${t('c.delete')}</button></td></tr>`).join('') + '</table>';
 }
 function bkMsg(html, err) { const m = $('#bkMsg'); m.innerHTML = html; m.classList.toggle('er', !!err); }
@@ -948,9 +985,74 @@ $('#dkCheck').onclick = async () => { try { await api('docker/check', {}); dk.ch
 $('#dkUpdAll').onclick = async () => {
   const list = dk.list.filter(c => c.update.state === 'available' && !c.self);
   if (!list.length || !confirm(t('dk.confirmUpdateAll', { n: list.length, names: list.map(c => c.name).join(', ') }))) return;
-  dk.queue = list.map(c => c.name); renderDocker();
-  for (const c of list) { await dkUpdate(c); dk.queue.shift(); }
-  dk.queue = []; renderDocker();
+  const { queue } = dk; queue.push(...list.map(c => c.name)); renderDocker();
+  for (const c of list) { await dkUpdate(c); queue.shift(); }
+  renderDocker();
+};
+// ---- add a server: how to install the ArrHub agent there, then connect to it ----
+const ag = { mode: 'compose', token: '' };
+const agToken = () => { try { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); } catch { return ''; } };
+const AG_IMAGE = 'ghcr.io/moordrak/arrhub:latest';
+const agText = () => (ag.mode === 'compose' ? `services:
+  arrhub-agent:
+    image: ${AG_IMAGE}
+    container_name: arrhub-agent
+    command: ["node", "agent.js"]
+    user: "0:0"
+    restart: unless-stopped
+    ports:
+      - "8687:8687"
+    environment:
+      - ARRHUB_AGENT_TOKEN=${ag.token}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    tmpfs:
+      - /app/data
+` : `docker run -d --name arrhub-agent --restart unless-stopped \\
+  --user 0:0 -p 8687:8687 --tmpfs /app/data \\
+  -e ARRHUB_AGENT_TOKEN=${ag.token} \\
+  -v /var/run/docker.sock:/var/run/docker.sock \\
+  ${AG_IMAGE} node agent.js
+`);
+function agRender() {
+  $('#agCode').value = agText(); $('#agCode').rows = agText().split('\n').length;
+  [...$('#agMode').children].forEach(b => b.classList.toggle('on', b.dataset.m === ag.mode));
+  $('#agHow').textContent = t('ag.how.' + ag.mode);
+}
+// the token is remembered until the server is connected: the agent may already run with it
+function agOpen() {
+  try { ag.token = sessionStorage.getItem('arrhub-agent-token') || agToken(); sessionStorage.setItem('arrhub-agent-token', ag.token); } catch { ag.token ||= agToken(); }
+  $('#agToken').value = ag.token;
+  $('#agName').value = $('#agAddr').value = ''; agMsg('');
+  $('#agReplaceBox').classList.toggle('hidden', !dkHosts().length);
+  $('#agReplace').innerHTML = `<option value="">${esc(t('ag.new'))}</option>` + dkHosts().map(h => `<option value="${esc(h.id)}">${esc(t('ag.replace', { name: h.name }))}</option>`).join('');
+  $('#agLogin').classList.toggle('hidden', !(state.cfg.dockerLocked || (!state.cfg.docker && !state.cfg.auth)));
+  agRender();
+  $('#agModal').classList.remove('hidden');
+}
+function agMsg(text, cls = '') { const r = $('#agMsg'); r.className = 'r ' + cls; r.textContent = text; }
+const agClose = () => $('#agModal').classList.add('hidden');
+$('#dkAgent').onclick = $('#setAgent').onclick = agOpen;
+$('#agClose').onclick = agClose;
+$('#agModal').onclick = e => { if (e.target.id === 'agModal') agClose(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') agClose(); });
+$('#agMode').onclick = e => { const b = e.target.closest('button'); if (b) { ag.mode = b.dataset.m; agRender(); } };
+$('#agToken').oninput = e => { ag.token = e.target.value.trim(); try { sessionStorage.setItem('arrhub-agent-token', ag.token); } catch {} agRender(); };
+$('#agCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText(agText()); } catch { $('#agCode').select(); document.execCommand('copy'); }
+  toast(t('set.copied'));
+};
+$('#agForm').onsubmit = async e => {
+  e.preventDefault();
+  const b = $('#agGo'); b.disabled = true; agMsg(t('set.checking'));
+  try {
+    const r = await api('settings/docker-agent', { replace: $('#agReplace').value, name: $('#agName').value, url: $('#agAddr').value, token: ag.token });
+    try { sessionStorage.removeItem('arrhub-agent-token'); } catch {}
+    toast('✓ ' + r.message);
+    agClose(); delete dk.byHost[r.id];
+    await applyConfig(); dkSelect(r.id); show('docker'); refresh();
+  } catch (err) { agMsg('✕ ' + err.message, 'err'); }
+  finally { b.disabled = false; }
 };
 // ---- terminal into a container (docker exec) ----
 const term = { c: null, t: null, fit: null, ws: null, lib: null, ro: null };
@@ -963,7 +1065,7 @@ function termConnect() {
   const c = term.c; if (!c || !term.t) return;
   try { term.ws?.close(); } catch {}
   term.fit.fit();
-  const q = `cols=${term.t.cols}&rows=${term.t.rows}`;
+  const q = `cols=${term.t.cols}&rows=${term.t.rows}&host=${encodeURIComponent(c.host)}`;
   const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${location.pathname.replace(/[^/]*$/, '')}api/docker/containers/${encodeURIComponent(c.id)}/terminal?${q}`);
   ws.binaryType = 'arraybuffer'; term.ws = ws;
   $('#termState').textContent = t('term.connecting');
@@ -1310,6 +1412,7 @@ async function loadSettings() {
     }
     setForm.querySelectorAll('.test .r').forEach(r => { r.textContent = ''; r.className = 'r'; });
     qbExtraRender(s.values.qbExtra || []);
+    dockerExtraRender(s.values.dockerExtra || []);
     showAuthLine(''); loadSshPub();
     if (setForm.querySelector('[name="npm.url"]')?.value) $('#dkNpm').open = true;
     settingsTexts();
@@ -1329,8 +1432,33 @@ function formValues() {
     card.querySelectorAll('[data-qx]').forEach(el => { o[el.dataset.qx] = el.type === 'checkbox' ? el.checked : el.value; });
     return o;
   });
+  v.dockerExtra = $$('.dkx').map(card => {
+    const o = { id: card.dataset.id };
+    card.querySelectorAll('[data-dx]').forEach(el => { o[el.dataset.dx] = el.value; });
+    return o;
+  });
   return v;
 }
+// Settings: more Docker servers (each with an ArrHub agent), added with Docker → Add server
+function dockerExtraRender(list) {
+  $$('.dkx').forEach(c => c.remove());
+  let after = $('#dkSetCard');
+  for (const x of list) {
+    const card = document.createElement('div');
+    card.className = 'card dkx'; card.dataset.id = x.id; card.style.borderTop = '3px solid var(--docker)';
+    card.innerHTML = `<h2><span class="dot" style="background:var(--docker)"></span><span class="ell">Docker – ${esc(x.name || x.url)}</span><span class="sp"></span>
+        <button type="button" class="btn d" style="padding:3px 10px;font-size:12px" data-dxdel data-i18n="set.qbRemove">Remove</button></h2>
+      <div class="field"><label data-i18n="set.qbName">Name</label><input data-dx="name" autocomplete="off" maxlength="40"></div>
+      <div class="field"><label data-i18n="ag.addr">Agent address</label><input data-dx="url" placeholder="agent://192.168.1.20:8687" autocomplete="off"></div>
+      <div class="field"><label data-i18n="ag.token">Agent token</label><input data-dx="token" type="password" autocomplete="new-password"></div>
+      <div class="field"><label data-i18n="set.dockerWebHost">Address for opening containers (optional)</label><input data-dx="webHost" placeholder="192.168.1.20" autocomplete="off"></div>
+      <div class="test"><button type="button" class="btn" data-test="docker" data-qb="${esc(x.id)}" data-i18n="set.test">Test connection</button><span class="r"></span></div>`;
+    card.querySelectorAll('[data-dx]').forEach(el => { el.value = x[el.dataset.dx] ?? ''; });
+    I18N.apply(card);
+    after.after(card); after = card;
+  }
+}
+setForm.addEventListener('click', e => { const b = e.target.closest('[data-dxdel]'); if (b) b.closest('.dkx').remove(); });
 // Settings: more qBittorrent servers, each in its own card after the first one (only saved in the config file)
 function qbExtraCard(x) {
   const card = document.createElement('div');
@@ -1579,6 +1707,8 @@ setForm.addEventListener('change', onUiChange);
 let timer;
 async function applyConfig() {
   state.cfg = await api('config');
+  let last = dk.host; try { last ||= localStorage.getItem('arrhub-docker-host'); } catch {}
+  dkSelect(last); dkHostBar();
   $('.logo').title = 'ArrHub ' + (state.cfg.version || '');
   applyUi(state.cfg.ui);
   const any = SVCS.some(k => state.cfg[k]) || state.cfg.docker;

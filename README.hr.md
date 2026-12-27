@@ -37,7 +37,7 @@ i prosljeđuje pozive, pa preglednik nikad ne vidi tajne i nema CORS problema.
 - **Bazarr** – nedostajući titlovi za epizode i filmove, pružatelji koje je Bazarr pauzirao (npr. nakon previše zahtjeva) i upozorenja; *Traži nedostajuće* pokreće Bazarrovu pretragu; povijest preuzetih, poboljšanih i sinkroniziranih titlova
 - **Bez interneta** – Postavke → *Mreža*: ArrHub tada razgovara samo s tvojim servisima – nema provjere verzije ni slika s TMDB-a/TVDB-a; posteri dolaze iz Radarra/Sonarra i Seerrove predmemorije slika (također `ARRHUB_OFFLINE=true`)
 - **Zaglavlje uživo** – svaki tab prikazuje brzinu preuzimanja i slanja, svaku sa svojim grafom zadnjih minuta, i slobodan prostor gdje klijenti za preuzimanje spremaju
-- **Upravljanje Dockerom** – svi kontejneri na Docker hostu sa stanjem, zdravljem, CPU/RAM-om i statusom ažuriranja; pokretanje, zaustavljanje, restart, brisanje, logovi i ažuriranje jednim klikom s automatskim vraćanjem, **compose editor** u koji zalijepiš `docker-compose.yml` i pokreneš ga te čišćenje nekorištenih image-a (vidi [Upravljanje Dockerom](#upravljanje-dockerom))
+- **Upravljanje Dockerom** – svi kontejneri na jednom ili više Docker servera sa stanjem, zdravljem, CPU/RAM-om i statusom ažuriranja; pokretanje, zaustavljanje, restart, brisanje, logovi i ažuriranje jednim klikom s automatskim vraćanjem, **compose editor** u koji zalijepiš `docker-compose.yml` i pokreneš ga te čišćenje nekorištenih image-a (vidi [Upravljanje Dockerom](#upravljanje-dockerom))
 - **Stakleni izgled** – izbornik lijevo i zamućena, 70 % prozirna staklena ploča iza pločica kroz koju se vidi dinamička pozadina; na mobitelu se izbornik otvara gumbom ☰
 - **Logovi** – log ArrHuba i logovi Radarra, Sonarra, qBittorrenta, NZBGeta, Seerra, Prowlarra i Bazarra u jednom tabu, s filtrom razine, pretragom, automatskim osvježavanjem i preuzimanjem
 - **Vlastiti CA certifikat** – zalijepi certifikat svog izdavatelja (PEM) u Postavke → *SSL / TLS* i ArrHub će njime potpuno provjeravati tvoje `https://` servise, uključujući ime. Također `ARRHUB_CA` (PEM tekst) ili `ARRHUB_CA_FILE` (putanja do .crt/.pem)
@@ -76,7 +76,7 @@ za poveznice u karticama `RADARR_LINK, SONARR_LINK, NZBGET_LINK, QBIT_LINK, SEER
 za samopotpisane certifikate `RADARR_INSECURE, SONARR_INSECURE, NZBGET_INSECURE, QBIT_INSECURE, SEERR_INSECURE, PROWLARR_INSECURE, BAZARR_INSECURE` (`true`/`false`),
 vlastiti CA `ARRHUB_CA` (PEM) ili `ARRHUB_CA_FILE` (putanja),
 način bez interneta `ARRHUB_OFFLINE` (`true`/`false`),
-Docker `ARRHUB_DOCKER_URL`, `ARRHUB_DOCKER_SSH_KEY` / `ARRHUB_DOCKER_SSH_KEY_FILE`, `ARRHUB_DOCKER_CERT_PATH` (ili `ARRHUB_DOCKER_CA`, `ARRHUB_DOCKER_CERT`, `ARRHUB_DOCKER_KEY`), `ARRHUB_DOCKER_CLEANUP`, `ARRHUB_DOCKER_LINK`, `ARRHUB_DOCKER_WEB_HOST`, `ARRHUB_DOCKER_NOAUTH`, dodatni dopušteni originsi `ARRHUB_ORIGINS`, Nginx Proxy Manager `ARRHUB_NPM_URL`, `ARRHUB_NPM_USER`, `ARRHUB_NPM_PASS`, a za izgled
+Docker `ARRHUB_DOCKER_URL`, `ARRHUB_DOCKER_TOKEN`, `ARRHUB_DOCKER_NAME`, `ARRHUB_DOCKER_SSH_KEY` / `ARRHUB_DOCKER_SSH_KEY_FILE`, `ARRHUB_DOCKER_CERT_PATH` (ili `ARRHUB_DOCKER_CA`, `ARRHUB_DOCKER_CERT`, `ARRHUB_DOCKER_KEY`), `ARRHUB_DOCKER_CLEANUP`, `ARRHUB_DOCKER_LINK`, `ARRHUB_DOCKER_WEB_HOST`, `ARRHUB_DOCKER_NOAUTH`, dodatni dopušteni originsi `ARRHUB_ORIGINS`, Nginx Proxy Manager `ARRHUB_NPM_URL`, `ARRHUB_NPM_USER`, `ARRHUB_NPM_PASS`, a za izgled
 `ARRHUB_THEME, ARRHUB_ACCENT, ARRHUB_BACKGROUND, ARRHUB_BG_INTENSITY, ARRHUB_BG_REACTIVE, ARRHUB_LANG` (`en`, `hr`, `auto`),
 `ARRHUB_CARD_ICONS` (`true`/`false`), `ARRHUB_CARD_ICON_STRENGTH` (3–30). One imaju prednost pred
 datotekom, pa su takva polja u Postavkama zaključana. Putanju datoteke mijenja `ARRHUB_CONFIG`.
@@ -195,7 +195,37 @@ Tab **Docker** prikazuje sve kontejnere na tvom Docker hostu – grupirane po co
 - Uz socket proxy treba `ALLOW_ARCHIVE=1`, a za volumene i `VOLUMES=1` (za kontejnere pokrenute s `--rm` još `ALLOW_PAUSE=1` i `ALLOW_UNPAUSE=1`).
 - Mape prazni i puni kratkotrajni kontejner bez mreže, napravljen od image-a same aplikacije (ili `busybox` ako u njemu nema ljuske).
 
-**Postavljanje (preporuka): socket proxy na Docker hostu.** ArrHubu daje samo one dijelove Docker API-ja koji mu trebaju, umjesto cijelog socketa. Dodaj ga u compose datoteku na Docker VM-u:
+**Postavljanje (preporuka): ArrHub agent.** Mali kontejner na svakom serveru s Dockerom; ArrHub preko njega upravlja Dockerom na tom serveru. Jedan ArrHub može upravljati s koliko god servera želiš, a socket proxy nije potreban.
+
+1. U ArrHubu → **Docker → + Dodaj server** (ili Postavke → Docker) kopiraj compose datoteku ili naredbu. U njoj je već novi token za taj server.
+2. Pokreni je na serveru: u Portaineru *Stacks → Add stack → Web editor*, ili s `docker compose up -d`, ili pokretanjem naredbe.
+3. U ArrHubu upiši adresu i naziv servera i klikni **Spoji**. Ako ArrHub već upravlja tim serverom (npr. preko socket proxyja), odaberi ga pod *Dodaj kao* – njegovi stackovi i backupi ostaju. Socket proxy zatim možeš ukloniti.
+
+```yaml
+services:
+  arrhub-agent:
+    image: ghcr.io/moordrak/arrhub:latest
+    container_name: arrhub-agent
+    command: ["node", "agent.js"]
+    user: "0:0"
+    restart: unless-stopped
+    ports:
+      - "8687:8687"
+    environment:
+      - ARRHUB_AGENT_TOKEN=OVDJE_ZALIJEPI_TOKEN_IZ_ARRHUBA
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    tmpfs:
+      - /app/data
+```
+
+- **Više servera:** stranica Docker dobiva izbornik servera, a Pregled po jednu karticu za svaki. Kontejneri, stackovi, image-i i backupi odvojeni su po serveru, a svi se backupi spremaju kod ArrHuba. Server koji ne radi ne skriva ostale.
+- **Šifrirano.** ArrHub i agent razgovaraju preko TLS-a s ključem koji nastaje iz tokena. Oboje moraju znati token, a on nikad ne putuje mrežom. Certifikati nisu potrebni. Veza ne može ići kroz reverse proxy, pa upiši IP adresu i port servera.
+- **Token daje puni pristup Dockeru na tom serveru**, dakle root. Čuvaj ga kao lozinku, a port 8687 drži unutar svoje mreže.
+- **Ažuriranje agenta:** gumb *Ažuriraj* na kontejneru agenta zamijeni ga novim, a ako se novi ne pokrene, vraća stari. ArrHub ne zaustavlja i ne briše agenta.
+- Varijable agenta: `ARRHUB_AGENT_TOKEN` (32 do 128 slova, brojki, `-` ili `_`), `ARRHUB_AGENT_PORT` (zadano 8687), `DOCKER_SOCK`. Za prvi server ArrHub prima i `ARRHUB_DOCKER_URL=agent://<ip>:8687`, `ARRHUB_DOCKER_TOKEN` i `ARRHUB_DOCKER_NAME`.
+
+**Ili socket proxy na Docker hostu.** ArrHubu daje samo one dijelove Docker API-ja koji mu trebaju, umjesto cijelog socketa. Dodaj ga u compose datoteku na Docker VM-u:
 
 ```yaml
 services:
