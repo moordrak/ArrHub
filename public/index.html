@@ -218,7 +218,7 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .dkchip b{font-family:var(--mono);font-size:13px}
 .dkgrp{margin-top:16px}
 .dkgrp>h3{margin:0 0 8px 4px;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);display:flex;gap:8px;align-items:center}
-.dkrow{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(130px,1fr) 170px 372px;gap:14px 24px;align-items:center;padding:12px 16px;margin-bottom:8px}
+.dkrow{display:grid;grid-template-columns:minmax(150px,1.4fr) minmax(130px,1fr) 170px 412px;gap:14px 24px;align-items:center;padding:12px 16px;margin-bottom:8px}
 .dkrow>div{min-width:0}
 .dkrow .nm{display:flex;align-items:center;gap:10px;min-width:0}
 .dkrow .nm b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -249,10 +249,11 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .ovb.term>.xterm{position:absolute;inset:8px 6px 6px 10px}
 .dkrow .acts .btn.upd{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));color:var(--accent-text,var(--accent))}
 .dkrow .acts .btn[data-dk=del]:hover:not(:disabled){border-color:var(--err);color:var(--err)}
-#dkDelModal .ovw{width:min(480px,100%);height:auto;max-height:100%;overflow:auto;padding:20px;gap:12px;font-size:13.5px;line-height:1.5}
+#dkDelModal .ovw{width:min(560px,100%);height:auto;max-height:100%;overflow:auto;padding:20px;gap:12px;font-size:13.5px;line-height:1.5}
 #dkDelModal b{font-size:16px;overflow-wrap:anywhere}#dkDelModal p{margin:0}#dkDelImg{font:12px var(--mono);color:var(--muted);overflow-wrap:anywhere}
 #dkDelNotes{margin:0;padding-left:18px;color:var(--warn);display:grid;gap:6px;overflow-wrap:anywhere}#dkDelNotes:empty,#dkDelErr:empty{display:none}
-#dkDelVolBox{display:flex;gap:8px;align-items:flex-start;cursor:pointer}#dkDelVolBox.hidden{display:none}#dkDelVolBox input{margin-top:4px}
+#dkDelRel{display:grid;gap:7px;overflow-wrap:anywhere}#dkDelRel:empty{display:none}#dkDelRel h4{margin:6px 0 0;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+#dkDelRel label{display:flex;gap:9px;align-items:flex-start;cursor:pointer}#dkDelRel input{margin-top:4px;flex:none}#dkDelRel b{font:500 12.5px var(--mono)}#dkDelRel .kp{padding-left:22px}#dkDelRel .er{color:var(--err)}#dkDelRel a,#bkList a{color:var(--accent-text,var(--accent))}#dkDelRel .vw{color:var(--muted);padding-left:22px}#dkDelRel .hidden,#dkDelText.hidden,#dkDelYes.hidden{display:none}
 #dkDelErr{color:var(--err);overflow-wrap:anywhere}.dkdelb{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
 #dkDelYes{background:var(--err);border-color:var(--err);color:#fff;font-weight:600}
 .dkrow .job{grid-column:1/-1;font-size:12.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -300,7 +301,10 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .stdanger{display:flex;gap:8px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--muted)}
 .sthelp{color:var(--muted);font-size:12.5px;line-height:1.5}
 /* images */
-#imModal .ovw{height:auto;max-height:100%}
+#imModal .ovw,#bkModal .ovw{height:auto;max-height:100%}
+#bkMsg:empty{display:none}#bkMsg{font-size:13px;line-height:1.5;padding:9px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}#bkMsg.er{border-color:var(--err);color:var(--err)}
+#bkList td{vertical-align:top}#bkList td.r .btn{padding:6px 11px;margin:0 0 4px 4px}#bkList .mono{font:12px var(--mono);overflow-wrap:anywhere}#bkList b{font-weight:600}#bkDir{font:11.5px var(--mono);overflow-wrap:anywhere}
+@media(max-width:700px){#bkList table,#bkList tbody,#bkList tr,#bkList td{display:block}#bkList th{display:none}#bkList td{border:0;padding:4px 10px}#bkList tr{border-top:1px solid var(--line);padding:6px 0}#bkList td.r{text-align:left}}
 .imbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .imlist{flex:0 1 auto;min-height:0;overflow:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
 .imlist table{width:100%;border-collapse:collapse;font-size:13px}
@@ -317,7 +321,7 @@ body.has-bg .card,body.has-bg .res,body.has-bg .notice{background:color-mix(in s
 .logrow.lv-stderr .lm{color:color-mix(in srgb,var(--err) 80%,var(--text))}
 @media(max-width:700px){.ovl{padding:6px}.ovw{padding:8px}}
 /* sized by the list's own width (the menu and glass frame take part of the window), so the action buttons never spill out of the row */
-@container(max-width:1040px){.dkrow{grid-template-columns:1fr 1fr}.dkrow .acts{grid-column:1/-1;justify-content:flex-start}}
+@container(max-width:1080px){.dkrow{grid-template-columns:1fr 1fr}.dkrow .acts{grid-column:1/-1;justify-content:flex-start}}
 @container(max-width:520px){.dkrow{grid-template-columns:1fr}}
 .pager{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-top:16px;padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-size:13px}
 .pager .sp{flex:1}
@@ -607,6 +611,7 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
         <input id="dkSearch" type="search" placeholder="Search containers…" data-i18n-ph="dk.search" autocomplete="off">
         <button class="btn tool" type="button" id="dkStacks"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h10"/><path d="m17 16 3 3-3 3"/></svg><span data-i18n="st.btn">Compose stacks</span></button>
         <button class="btn tool" type="button" id="dkImages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/></svg><span data-i18n="im.btn">Images</span></button>
+        <button class="btn tool" type="button" id="dkBackups"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4"/></svg><span data-i18n="bk.btn">Backups</span></button>
       </div>
       <div class="notice warn hidden" id="dkAuthWarn" data-i18n="dk.authWarn" style="margin-top:12px">ArrHub login is off – anyone on your network can stop, update or delete your containers. Set a username and password in Settings.</div>
     </div>
@@ -999,12 +1004,21 @@ body.card-icons .card.wide[data-icon]::after{height:clamp(110px,110%,260px);opac
     <div class="imlist" id="imList"></div>
   </div>
 </div>
+<div id="bkModal" class="ovl hidden" role="dialog" aria-modal="true">
+  <div class="ovw glass" style="width:min(1000px,100%)">
+    <div class="ovh"><b data-i18n="bk.title">Container backups</b><span class="muted" id="bkSum"></span><span class="sp"></span>
+      <button class="btn" type="button" id="bkClose" aria-label="Close">✕</button></div>
+    <div id="bkMsg" role="status"></div>
+    <div class="imlist" id="bkList"></div>
+    <div class="muted" id="bkDir"></div>
+  </div>
+</div>
 <div id="dkDelModal" class="ovl hidden" role="alertdialog" aria-modal="true" aria-labelledby="dkDelTitle">
   <div class="ovw glass">
     <div><b id="dkDelTitle"></b><div id="dkDelImg"></div></div>
-    <p data-i18n="dk.del.text">The container is removed for good. Its image, named volumes and folders on the host (such as /config) are kept.</p>
+    <p id="dkDelText" data-i18n="dk.del.text">The container is removed for good, together with everything ticked below.</p>
     <ul id="dkDelNotes"></ul>
-    <label id="dkDelVolBox"><input type="checkbox" id="dkDelVol"> <span id="dkDelVolT"></span></label>
+    <div id="dkDelRel"></div>
     <div id="dkDelErr" role="alert"></div>
     <div class="dkdelb"><button class="btn" type="button" id="dkDelNo" data-i18n="dk.del.no">Cancel</button><button class="btn" type="button" id="dkDelYes"></button></div>
   </div>
