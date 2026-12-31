@@ -135,10 +135,12 @@ function decorateStaticLinks() {
     sp ? sp.insertAdjacentHTML('afterend', html) : h2.insertAdjacentHTML('beforeend', html);
   });
 }
+// second line of an Overview card: the service's version, small, under the name
+const verLine = v => `<div class="svc-ver">${esc(v || '')}</div>`;
 function svcCard(k, body) {
   const err = state.err[k];
   return `<div class="card svc" data-icon="${k}" style="--c:${COLORS[k]}">
-    <h2><span class="dot" style="background:${err ? 'var(--err)' : 'var(--ok)'}"></span>${NAMES[k]}<span class="sp"></span><span class="muted mono" style="text-transform:none;letter-spacing:0">${esc(state.data[k]?.version || '')}</span>${svcLink(k)}</h2>
+    <h2><span class="dot" style="background:${err ? 'var(--err)' : 'var(--ok)'}"></span>${NAMES[k]}<span class="sp"></span>${svcLink(k)}</h2>${verLine(state.data[k]?.version)}
     ${err ? `<div class="error">${esc(err)}</div>` : state.data[k] ? body(state.data[k]) : `<div class="empty">${t('c.loading')}</div>`}
   </div>`;
 }
@@ -164,7 +166,7 @@ function qbCard(s) {
     ${row(t('card.downloading'), act)}${row(t('card.seeding'), seed)}${row(t('card.total'), s.torrents.length)}`;
   }
   return `<div class="card svc" data-icon="qbittorrent" style="--c:${COLORS.qbittorrent}">
-    <h2><span class="dot" style="background:${s.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(s.name)}">${esc(s.name)}</span><span class="sp"></span><span class="muted mono" style="text-transform:none;letter-spacing:0">${esc(s.version || '')}</span>${qbLink(s)}</h2>
+    <h2><span class="dot" style="background:${s.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(s.name)}">${esc(s.name)}</span><span class="sp"></span>${qbLink(s)}</h2>${verLine(s.version)}
     ${body}
   </div>`;
 }
@@ -219,7 +221,7 @@ function dockerCards() {
   const list = state.data.docker?.hosts;
   if (!list) return [svcCard('docker', body)];
   return list.map(h => `<div class="card svc" data-icon="docker" style="--c:var(--docker)">
-    <h2><span class="dot" style="background:${h.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(h.name)}">${esc(list.length > 1 ? h.name : 'Docker')}</span><span class="sp"></span><span class="muted mono" style="text-transform:none;letter-spacing:0">${esc(h.version || '')}</span>${svcLink('docker')}</h2>
+    <h2><span class="dot" style="background:${h.error ? 'var(--err)' : 'var(--ok)'}"></span><span class="ell" title="${esc(h.name)}">${esc(list.length > 1 ? h.name : 'Docker')}</span><span class="sp"></span>${svcLink('docker')}</h2>${verLine(h.version)}
     ${h.error ? `<div class="error">${esc(h.error)}</div>` : body(h)}
   </div>`);
 }
